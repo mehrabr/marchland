@@ -9,3 +9,10 @@ repos:
         pass_filenames: false
         always_run: false
         files: ^(core/scenarios|core/cultures)/.*\.py$
+      - id: precision-grep
+        name: "precision grep: Delbruck's law (no grade-A casualties; sourced surfaces)"
+        entry: python -m tools.precision_grep
+        language: system
+        pass_filenames: false
+        always_run: false
+        files: ^(battery/entries|data/calibration\.json|clients/cli|tools/chronicle\.py)

@@ -1,6 +1,6 @@
 PYTHON ?= $(shell command -v python3 || echo python)
 
-.PHONY: test battery receipts-check chronicle sensitivity
+.PHONY: test battery receipts-check precision-check chronicle sensitivity
 
 test:
 	$(PYTHON) -m pytest tests/ -v
@@ -10,6 +10,9 @@ battery:
 
 receipts-check:
 	$(PYTHON) -m tools.receipts_grep
+
+precision-check:
+	$(PYTHON) -m tools.precision_grep
 
 chronicle:
 	$(PYTHON) -m clients.cli $(name) --seeds 12
