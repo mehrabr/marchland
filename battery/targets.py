@@ -377,6 +377,35 @@ TARGETS = {
         "check": lambda results: all(r["low_trust_no_mutiny"] for r in results),
         "note": "M7.7: low trust = conservative literalism, not rebellion",
     },
+
+    # ---- Addendum Z: Agincourt headcount controversy (Curry vs Barker/Rogers) ----
+    # The engine must represent the live scholarly disagreement about army size,
+    # not hard-code one numbering. Both numberings yield an English win; the
+    # French line depth responds to the headcount (Delbrück's space test).
+    "agincourt_numbers.both_numberings_win": {
+        "description": "English win under both Curry and Barker/Rogers headcounts (all seeds)",
+        "grade": "A",
+        "check": lambda results: all(r["both_win"] for r in results),
+        "note": "Z: stakes+mud+arrow-storm decide it, not the raw ratio; the legend is robust to the numbers controversy",
+    },
+    "agincourt_numbers.represents_disagreement": {
+        "description": "Both profiles coherent, believed ratios differ, French depth responds to headcount (majority)",
+        "grade": "B",
+        "check": lambda results: sum(r["represents_disagreement"] for r in results) > len(results) / 2,
+        "note": "Z: instantiates the Curry (~4:3) vs Barker/Rogers (~4:1) dispute rather than collapsing it to one number",
+    },
+    "agincourt_numbers.curry_deployable": {
+        "description": "Curry French line depth in plausible band [3.5, 8.0] (all seeds)",
+        "grade": "C",
+        "check": lambda results: all(3.5 <= r["curry"]["french_depth"] <= 8.0 for r in results),
+        "note": "Z: Curry ~12,000 French deploy at a sane depth (~7.6); absolute headcounts asserted (9,010 vs 11,990 battle-reported)",
+    },
+    "agincourt_numbers.barker_space_strained": {
+        "description": "Barker French depth exceeds Curry depth — narrow-frontage Sachkritik (all seeds)",
+        "grade": "C",
+        "check": lambda results: all(r["depth_monotone"] for r in results),
+        "note": "Z: Barker/Rogers ~24,000 (23,980 battle-reported) force depth ~15.1 vs Curry ~7.6 — the wooded frontage neutralises numbers (Delbrück's space test)",
+    },
 }
 
 

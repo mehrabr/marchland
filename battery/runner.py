@@ -20,6 +20,7 @@ from core.sentiment import run_dissolution
 from core.chain import run_chain_1415
 from battery.targets import TARGETS
 from battery.officer_probes import OFFICER_PROBES
+from battery.numbers_probes import NUMBERS_PROBES
 
 ENTRIES_DIR = Path(__file__).parent / "entries"
 
@@ -43,12 +44,19 @@ SCN_CHAIN = {'chain_1415': run_chain_1415}
 # Officer probe runner: each function takes a seed and returns a decision dict.
 SCN_OFFICER = OFFICER_PROBES
 
+# Addendum Z numbers probes: dual-headcount-profile comparison probes.
+SCN_NUMBERS = NUMBERS_PROBES
+
 
 def run_scenario(name, seeds=12, counterfactual=None):
     """Run a named scenario for `seeds` seeds and return results list."""
     # Officer probes
     if name in SCN_OFFICER:
         return [SCN_OFFICER[name](s) for s in range(seeds)]
+
+    # Addendum Z numbers probes
+    if name in SCN_NUMBERS:
+        return [SCN_NUMBERS[name](s) for s in range(seeds)]
 
     # Battle scenarios (with optional counterfactual variant)
     if name in SCN_BATTLE:
@@ -90,6 +98,7 @@ def grade_all(seeds=12, filter_prefix=None):
     all_scenarios = (
         list(SCN_BATTLE) + list(SCN_MARCH) + list(SCN_SIEGE)
         + list(SCN_CHAIN) + list(SCN_DISSOLUTION) + list(SCN_OFFICER)
+        + list(SCN_NUMBERS)
     )
     for name in all_scenarios:
         if filter_prefix and not any(
@@ -185,6 +194,8 @@ def _resolve_scenario(key):
         "officer_dead_repertoire.": "officer_dead_repertoire",
         "officer_honest_report.": "officer_honest_report",
         "officer_initiative_vs_trust.": "officer_initiative_vs_trust",
+        # Addendum Z
+        "agincourt_numbers.": "agincourt_numbers",
     }
     for prefix, scn in prefix_map.items():
         if key == prefix or key.startswith(prefix):

@@ -1,0 +1,6 @@
+{
+  "agincourt_numbers.both_numberings_win": ["English win under both Curry and Barker/Rogers headcounts (all seeds)", "A", "Z: stakes+mud+arrow-storm decide it, not the raw ratio; the legend is robust to the numbers controversy", "12/12", true],
+  "agincourt_numbers.represents_disagreement": ["Both profiles coherent at asserted absolute headcounts (9,010/11,990 vs 6,000/23,980); believed ratios differ (~0.75 vs ~0.25); French depth responds", "B", "Z: instantiates the Curry (~4:3) vs Barker/Rogers (~4:1) dispute rather than collapsing it to one number", "12/12", true],
+  "agincourt_numbers.curry_deployable": [[3.5, 8.0], "C", "Z: Curry ~12,000 French deploy at a sane depth (~7.6) on the Agincourt frontage", 7.6, true],
+  "agincourt_numbers.barker_space_strained": ["Barker French depth (~15.1) exceeds Curry depth (~7.6) — Delbruck space test", "C", "Z: Barker/Rogers ~24,000 force an implausibly deep column; the wooded frontage neutralises numbers", "15.1 > 7.6", true]
+}
