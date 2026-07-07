@@ -15,7 +15,7 @@ Addendum B's belief channel (`−1.1·belief` in the cue equation) was the thin 
 
 ## 2 — Institutions of meaning: an interpretation layer, not a quantity
 
-**The architecture (Olleus's form).** An institution of meaning is a **mapping that transforms cue values before they reach the universal appraisal threshold** — never a number added to morale. The frozen, universal cue equation is unchanged; what changes is that its *inputs* pass through a cohort's current interpretation first:
+**The architecture.** An institution of meaning is a **mapping that transforms cue values before they reach the universal appraisal threshold** — never a number added to morale. The frozen, universal cue equation is unchanged; what changes is that its *inputs* pass through a cohort's current interpretation first:
 
 ```
 raw cues  →  [institution-of-meaning transform]  →  transformed cues  →  UNIVERSAL threshold  →  appraisal
@@ -35,7 +35,7 @@ You destroy one by killing the cadre that carried it (Marcus's point: officer de
 
 **The idea.** An army's mentality is not a fixed lookup table a culture carries in; it is a *population of beliefs in motion*. A sentiment — *this campaign is cursed*, *we haven't been paid*, *the general spends us like water*, or the good ones, *we are the lucky regiment*, *we follow a winner* — **starts somewhere, spreads at a rate through the ranks, and changes what the army is by the time it reaches the field.** It is the dynamic half of §2: institutions of meaning are the standing interpretations brought in; sentiment drift is how those interpretations *change across the season*. A veteran cadre reads death as honor in week one; a string of pointless losses spreads the counter-sentiment *this is not honor, this is waste*; the meaning **flips** by week eight, and the same volley that would have triggered a vengeful charge now triggers a rout.
 
-**The model (Priya's cheap form; Olleus's anchoring law).** Sentiment is a **field over the cohort graph**, not a simulation of individual opinions — a few scalar penetration levels per cohort (how far has *cursed campaign* spread into this unit), updated by neighbor-coupling on the *existing* social/authority graph each campaign-day tick. The same density-field trick the Lattice already uses, lifted to the social graph and run at day resolution. Individual opinion-agents buy nothing the field doesn't capture.
+**The model (Priya's cheap form; the anchoring law).** Sentiment is a **field over the cohort graph**, not a simulation of individual opinions — a few scalar penetration levels per cohort (how far has *cursed campaign* spread into this unit), updated by neighbor-coupling on the *existing* social/authority graph each campaign-day tick. The same density-field trick the Lattice already uses, lifted to the social graph and run at day resolution. Individual opinion-agents buy nothing the field doesn't capture.
 
 The non-negotiable constraint: **every transmission term reuses an already-tracked receipt. No new free constants.** This is what keeps it from being SIR epidemiology with an unanchored contagion coefficient — the exact unanchored-psychology error the project exists to refuse. The channels, each already a tracked quantity:
 
@@ -84,7 +84,7 @@ sentiment:
   counter                # what an officer with authority can do against it
 ```
 
-The receipts audit (`receipts_grep`, already CI) gains two rules: **a meaning with an empty `failure_conditions` fails the build** (Bret's destroy-it test, enforced in code — the single most likely place for essentialism to re-enter the project years from now, per his standing watch); and **a `transmission` term referencing any quantity not in the tracked-receipts registry fails the build** (Olleus's no-free-constants law). Both go in the sensitivity harness like everything else.
+The receipts audit (`receipts_grep`, already CI) gains two rules: **a meaning with an empty `failure_conditions` fails the build** (Bret's destroy-it test, enforced in code — the single most likely place for essentialism to re-enter the project years from now, per his standing watch); and **a `transmission` term referencing any quantity not in the tracked-receipts registry fails the build** (the no-free-constants anchoring law). Both go in the sensitivity harness like everything else.
 
 ---
 

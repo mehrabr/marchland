@@ -22,3 +22,6 @@ clients/renpy/game/**/*.rpyc
 clients/renpy/game/python-packages/
 clients/renpy/game/saves/
 clients/renpy/*.txt
+
+.ipynb_checkpoints/
+lab/notebooks/*.html

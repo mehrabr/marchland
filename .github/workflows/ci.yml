@@ -38,6 +38,9 @@ jobs:
       - name: Receipts check (no quality coefficients)
         run: make receipts-check
 
+      - name: Precision check (Delbruck's law)
+        run: make precision-check
+
       - name: Reproducibility gate (seed-0 stochastic golden hash)
         run: pytest tests/test_reproducibility.py -v
 

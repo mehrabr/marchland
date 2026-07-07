@@ -3,7 +3,7 @@
 A scalar penetration field per cohort over the social/authority graph, ticked
 at campaign-day resolution. Sentiment is the TRANSITION function — it changes
 what institutions of meaning the army is in, driven entirely by already-tracked
-receipts (Addendum X §3, Olleus's anchoring law).
+receipts (Addendum X §3, the anchoring law).
 
 Architecture:
     institutions of meaning  =  the STATE      (how this cohort reads events)
@@ -72,7 +72,7 @@ class SentimentSpec:
             raise ValueError(
                 f"Sentiment '{self.id}': transmission terms {bad} are not in "
                 "TRACKED_RECEIPTS. Add them to the registry or use a tracked receipt. "
-                "(M7.3 Olleus's law: no free contagion constants)"
+                "(M7.3 anchoring law: no free contagion constants)"
             )
 
 

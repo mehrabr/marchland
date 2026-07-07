@@ -9,7 +9,7 @@ Wire into CI as a report (not a gate):
 
 Output: a CSV-style table, each row = (constant, perturb, target_key, result).
 
-Per Olleus's non-optional (M7.1): if a headline pass exists only at the fitted
+Per the M7.1 non-optional: if a headline pass exists only at the fitted
 value it is flagged as a "tension" in the output. This rewrites the claim in
 docs honestly — if the geometry does the work, not the cue weights, say so.
 """

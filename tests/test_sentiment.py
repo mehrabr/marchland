@@ -7,7 +7,7 @@ from core.sentiment import (
 
 
 # ---------------------------------------------------------------------------
-# SentimentSpec — Olleus's law enforcement
+# SentimentSpec — anchoring-law enforcement
 
 class TestSentimentSpec:
     def test_valid_spec_constructs(self):

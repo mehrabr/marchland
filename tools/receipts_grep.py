@@ -3,11 +3,11 @@
 Fails (exit 1) if any numeric per-cohort field is found that varies between
 cohorts of the same side without a receipt — i.e., a hidden quality stat.
 
-M7.3 — Two additional audit rules (Bret's law + Olleus's law):
+M7.3 — Two additional audit rules (Bret's law + the anchoring law):
   (a) Bret's law: any institution_of_meaning with empty failure_conditions
       fails the build. A meaning with no destruction path is an essence.
       The test fixture that deliberately violates this stays in CI permanently.
-  (b) Olleus's law: any sentiment.transmission term referencing a quantity
+  (b) The anchoring law: any sentiment.transmission term referencing a quantity
       not in the TRACKED_RECEIPTS registry fails the build. No free
       contagion constants.
 
@@ -33,7 +33,7 @@ _MEANING_EMPTY_FAILURE = re.compile(
     re.IGNORECASE,
 )
 
-# M7.3 (Olleus's law): tracked receipts registry — any transmission term not here fails
+# M7.3 (anchoring law): tracked receipts registry — any transmission term not here fails
 TRACKED_RECEIPTS = frozenset({
     'idle', 'hunger', 'arrears', 'bond', 'disease', 'officers', 'cohesion',
     # march model C/D receipts already tracked
@@ -74,7 +74,7 @@ def scan_file(path: Path) -> list[tuple[int, str]]:
                             lines[lineno-1].rstrip() if lineno <= len(lines) else m.group(),
                             'empty-failure-conditions'))
 
-    # M7.3b (Olleus's law): sentiment transmission terms not in TRACKED_RECEIPTS
+    # M7.3b (anchoring law): sentiment transmission terms not in TRACKED_RECEIPTS
     for m in _TRANSMISSION_BLOCK.finditer(text):
         block = m.group(1)
         lineno = text[:m.start()].count('\n') + 1
@@ -103,7 +103,7 @@ def main():
                     label = {
                         'quality-coeff':          'VIOLATION[quality-coeff]',
                         'empty-failure-conditions': 'VIOLATION[M7.3a-bret]',
-                        'unanchored-transmission':  'VIOLATION[M7.3b-olleus]',
+                        'unanchored-transmission':  'VIOLATION[M7.3b-anchoring]',
                     }.get(rule, 'VIOLATION')
                     print(f"{label}  {path}:{lineno}  {text.strip()}")
 

@@ -49,7 +49,7 @@ Deferring these remains correct. Listed so they are not lost.
 
 ## ✅ §4 — KEEP (still true; preserve as-is)
 
-Carried from v1 and still valid: **P1** `core/trace.py` (single source of truth, done right), **P2** `core/chain.py` (composition by field-mapping), **P3** `core/constants.py` (labeled, frozen-by-convention), **P4** receipts discipline + `receipts_grep` + Bret/Olleus laws, **P5** the headless `core/` ↔ clients boundary (verified clean), **P6** test breadth + the honest-miss ledger, **P7** docs/design coherence + `season.py` decomposition.
+Carried from v1 and still valid: **P1** `core/trace.py` (single source of truth, done right), **P2** `core/chain.py` (composition by field-mapping), **P3** `core/constants.py` (labeled, frozen-by-convention), **P4** receipts discipline + `receipts_grep` + the two audit laws, **P5** the headless `core/` ↔ clients boundary (verified clean), **P6** test breadth + the honest-miss ledger, **P7** docs/design coherence + `season.py` decomposition.
 
 New this push, worth preserving as habits:
 - **The Documentation Sync Rule** in `CLAUDE.md` — institutionalizes anti-drift. Keep it and enforce it in review.
