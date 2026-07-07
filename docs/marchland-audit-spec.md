@@ -19,8 +19,8 @@ Clean dataclasses (`DeathCert`, `RoutEvent`, `Trace`), typed, with `to_dict()` a
 **P3. `core/constants.py` — labeled, documented, frozen-by-convention.**
 Class A–E labels in every docstring, units commented, "changing a Class A constant requires a battery run." Where this discipline is applied it is excellent (see R4 for where it isn't).
 
-**P4. Receipts data discipline + `tools/receipts_grep.py` + Bret/Olleus laws.**
-Scenario files (`core/scenarios/agincourt.py` etc.) read as legible receipts — every per-cohort number carries an inline in-world justification, no hidden stat blocks. The grep gate, plus Bret's law (no meaning without a failure path) and Olleus's law (no contagion term outside `TRACKED_RECEIPTS`), is a real, enforced, self-auditing constraint most simulations lack. (Substance caveat: see R5.)
+**P4. Receipts data discipline + `tools/receipts_grep.py` + the two audit laws.**
+Scenario files (`core/scenarios/agincourt.py` etc.) read as legible receipts — every per-cohort number carries an inline in-world justification, no hidden stat blocks. The grep gate, plus Bret's law (no meaning without a failure path) and the anchoring law (no contagion term outside `TRACKED_RECEIPTS`), is a real, enforced, self-auditing constraint most simulations lack. (Substance caveat: see R5.)
 
 **P5. Headless `core/` ↔ trace-playback clients — boundary verified.**
 `core/` imports nothing from `clients/` or `tools/` (grep-confirmed). This is the boundary that makes the stated Rust-core / Unity-renderer path actually possible later. Keep it inviolable.

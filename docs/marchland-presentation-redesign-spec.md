@@ -157,7 +157,7 @@ Every fact in the "after" still traces to an event — the terms on day 37, the 
 
 ---
 
-## 4 — The inspection surface (keeping the door — Marcus + Olleus)
+## 4 — The inspection surface (keeping the door)
 
 The transparency moves behind three verbs, reachable at any prompt:
 
@@ -170,7 +170,7 @@ help receipts     the standing doctrine: what a receipt is, why no number
                   differs without one, that this is how you check the dice
 ```
 
-**Unresolved between Marcus and Olleus (preserve):** how *prominent* the inspector is. Marcus wants the numbers *derivable* for epistemic honesty (three menus deep is fine if reachable); Olleus wants them *one keystroke away and comprehensive* for grognard pleasure. Both agree they are **out of the narration**. Recommended resolution: a single global toggle — `ledger on` makes the inspector verbose and inline-adjacent (Olleus's mode); default is `ledger off`, human narration with `inspect`/`explain` available but never volunteered (Marcus's mode). One switch serves both without compromising either, and the default protects the new player.
+**Unresolved (preserve):** how *prominent* the inspector is. Marcus wants the numbers *derivable* for epistemic honesty (three menus deep is fine if reachable); the grognard position wants them *one keystroke away and comprehensive* for grognard pleasure. Both agree they are **out of the narration**. Recommended resolution: a single global toggle — `ledger on` makes the inspector verbose and inline-adjacent (grognard mode); default is `ledger off`, human narration with `inspect`/`explain` available but never volunteered (Marcus's mode). One switch serves both without compromising either, and the default protects the new player.
 
 ---
 

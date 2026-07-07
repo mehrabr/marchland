@@ -21,7 +21,7 @@
 
 ---
 
-## Round 2 — The Olleus-class critique (the minimal-rules emergentist)
+## Round 2 — The minimal-rules emergentist critique
 
 The strongest version, in the voice of the historum thread's skeptic: *"Your cue weights — 3.2 for corpses, 2.4 for routers, 2.6 for threat-behind — are hand-tuned psychological coefficients. You mocked 'behavior is a stat' and then shipped behavior as eight stats with a normalization. Who validated dividing the body count by six?"*
 

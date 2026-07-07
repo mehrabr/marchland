@@ -4,7 +4,7 @@ An institution of meaning transforms raw cue values BEFORE they reach the
 universal appraisal threshold in lattice.py. The substrate constants and
 threshold are unchanged; only the inputs differ per cohort.
 
-Architecture (Addendum X §2, Olleus's form):
+Architecture (Addendum X §2):
 
     raw cues  →  [institution-of-meaning transform]  →  transformed cues
                                                               ↓

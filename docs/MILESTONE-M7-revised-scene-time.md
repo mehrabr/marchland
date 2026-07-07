@@ -50,6 +50,6 @@ M7.7  officer-AI battery            (large, self-contained; co-critical, sequenc
 ## Standing dissents carried into the revision
 - **Vikram (further narrowed):** scene-based time answers the dead-time objection; only the Window-fidelity-attracts-pilots worry remains, now the *sole* surviving form of his dissent.
 - **Priya (watch, sharpened by M7.A):** the inter-scene jump can hide a performance cliff — a single HOLD or MOVE may silently advance weeks of campaign sim across many cohorts with the sentiment field live. *Profile the cut, not just the battle tick* — this is now a named M7.A acceptance risk, not a someday-concern.
-- **Bret, Sarris, Olleus (from M7, unchanged):** the destroy-it CI fixture is permanent; the meaning layer is documented as approximation not solution; the sensitivity table rewrites the cue-weight claim honestly if the geometry turns out to do the work.
+- **Bret, Sarris, and the conditional dissent (from M7, unchanged):** the destroy-it CI fixture is permanent; the meaning layer is documented as approximation not solution; the sensitivity table rewrites the cue-weight claim honestly if the geometry turns out to do the work.
 
 **The revision in one line:** the client becomes a scene engine over the live simulation — stopping at consequence, decoupling the order from the wait, opening on arrival — *before* the meaning layer and the moving army render inside it, because they were always going to be experienced scene by scene, steered by orders that travel.

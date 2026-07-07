@@ -278,7 +278,7 @@ When a scenario sets `convergent_horn: true`, fugitives caught between lateral f
 
 `tools/receipts_grep.py` now enforces two additional rules:
 - **Bret's law**: any meaning with `failure_conditions: []` fails CI (an essence cannot be destroyed; a meaning without a destruction path is an essence).
-- **Olleus's law**: any sentiment transmission term not in `TRACKED_RECEIPTS` fails CI (no free contagion constants — all spread must trace to a march-model receipt).
+- **The anchoring law**: any sentiment transmission term not in `TRACKED_RECEIPTS` fails CI (no free contagion constants — all spread must trace to a march-model receipt).
 
 ### Sentiment drift (M7.4/M7.5)
 

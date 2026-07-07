@@ -10,13 +10,13 @@
 ### M7.0 — Clear the deferred sim debt first (it's load-bearing for everything after)
 The panel merged two ledger items into one top priority: **the converging-horn pursuit fix and the steppe gap are the same hole** — both are weak kill-while-fleeing geometry. Build the pursuit/encirclement mechanic (closes the live `Isandlwana defender_dead_frac` miss, 40% → target 50–90%), then add **Carrhae** and **Sphacteria** as battery entries on the *frozen* constants. If the frozen constants can't produce Carrhae, the universality claim is provincial and we say so in `results/`. *Acceptance: Isandlwana kill-share enters target band; Carrhae and Sphacteria graded (pass or recorded miss).*
 
-### M7.1 — The sensitivity harness (Olleus's non-optional)
-`tools/sensitivity.py`: perturb every `core/constants.py` class-A value ±30%, re-run the full battery, emit a **load-bearing-vs-decorative table** — which results survive which perturbations. Wire into CI as a report (not a gate). *Acceptance: the table publishes; any battery pass that exists only at the fitted value is demoted to a flagged tension — including, per Olleus's conditional dissent, an honest verdict on whether the cue weights or the percolation geometry is doing the work.*
+### M7.1 — The sensitivity harness
+`tools/sensitivity.py`: perturb every `core/constants.py` class-A value ±30%, re-run the full battery, emit a **load-bearing-vs-decorative table** — which results survive which perturbations. Wire into CI as a report (not a gate). *Acceptance: the table publishes; any battery pass that exists only at the fitted value is demoted to a flagged tension — including, per the conditional dissent below, an honest verdict on whether the cue weights or the percolation geometry is doing the work.*
 
 ### M7.2 — The interpretation layer (Addendum X §2)
 Insert the meaning transform between raw cues and the frozen universal threshold in `core/lattice.py` (`raw cues → transform → frozen threshold`). Add `core/meaning.py` (institution-of-meaning objects with `transform`, `carried_by`, `failure_conditions`, `break_effect`). Couple to officer death in `core/stations.py`/the officer model: killing a meaning's keeper severs it. *Acceptance: a cohort's reading of identical cues differs by data file alone, the substrate constants unchanged; a battery scenario where killing the cadre-officer measurably shifts the cohort's break point.*
 
-### M7.3 — The two audit rules (Bret's law + Olleus's law, in code)
+### M7.3 — The two audit rules (Bret's law + the anchoring law, in code)
 Extend `tools/receipts_grep.py`: **(a)** any `institution_of_meaning` with empty `failure_conditions` fails the build (the destroy-it test — Bret's standing watch that this is where essentialism re-enters years from now, enforced now); **(b)** any `sentiment.transmission` term referencing a quantity not in the tracked-receipts registry fails the build (no free contagion constants). *Acceptance: a deliberately-essentialist test fixture (a meaning with no failure condition) fails CI; a deliberately-unanchored sentiment fails CI.*
 
 ### M7.4 — The sentiment field (Addendum X §3)
@@ -44,7 +44,7 @@ M7 does **not**: start the Rust port (after design freeze — panel consensus); 
 ## The standing dissents M7 carries (not resolved — tracked)
 - **Vikram:** every true-but-invisible system that overrides player intent widens the soul/buyer gap; M7.6's legibility mitigates but does not close it. *Watch: playtest whether sentiment reads as "agency" or as "my unit won't obey."*
 - **Bret:** the meaning layer is where essentialism will re-enter years out via a rushed culture file; M7.3a enforces the destroy-it test in code, but the audit must never be weakened. *Watch: the test fixture stays in CI permanently.*
-- **Olleus (conditional):** if M7.1's table shows the headline passes are insensitive to the cue weights, credit the percolation geometry, not the weights, in the docs. *Watch: M7.1 output rewrites the relevant claim honestly.*
+- **Conditional dissent (on M7.1):** if M7.1's table shows the headline passes are insensitive to the cue weights, credit the percolation geometry, not the weights, in the docs. *Watch: M7.1 output rewrites the relevant claim honestly.*
 - **Sarris:** even this layer cannot capture every institution of meaning; some differences in organized fear were neither essences nor receipts. *Watch: the layer is documented as a better approximation, not a solution.*
 
 **The phase in one line:** make the army a population of beliefs in motion — meaning as the state, sentiment as the transition, the Table as the place the player steers it — after first paying the sim debt the panel said was secretly the same hole, and before the port the panel said must wait.
