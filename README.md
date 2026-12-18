@@ -37,14 +37,6 @@ python -m clients.cli season --culture harfleur_1415
 
 **Requirements:** Python 3.12.x, numpy==2.4.6, rich~=15.0
 
-**Ren'Py vertical slice** (requires [Ren'Py 8.5.3](https://www.renpy.org/latest.html)):
-```bash
-# SDK launcher path (Mac/Linux)
-/path/to/renpy-8.5.3-sdk/renpy.sh clients/renpy
-
-# Or point the Ren'Py GUI launcher at: clients/renpy/
-```
-
 ---
 
 ## Gameplay loop
@@ -143,12 +135,6 @@ After a battle or season, the chronicle generator produces a prose account — o
     table.py         Table renderer: uncertainty glyphs + sentiment field (M7.6)
     covenant.py      covenant screen (printed once at game start)
     help.py          in-game help: `help march`, `help receipts`, `help trace`
-  renpy/           Ren'Py visual novel client
-    bridge.py        Layer 2 adapter — the only thing that crosses sim→skin
-    game/
-      init.rpy       Ren'Py init: bridge import + global rollback config
-      marchland.rpy  full season loop (siege → march → battle)
-      slice.rpy      vertical slice entry point (label slice_start)
 
 /tools
   receipts_grep.py  CI audit: quality coefficients + meaning/sentiment audit rules (M7.3)
@@ -156,12 +142,6 @@ After a battle or season, the chronicle generator produces a prose account — o
   ensemble.py       K-seed runner; gates "near-run" chronicle language on seed splits
   chronicle.py      trace → prose with citations
 
-/code            frozen historical prototype (candidate golden-output oracle)
-  marchland_toy.py  original BP-Lattice resolver (diverged from core/ at M1+)
-  siege_clock.py    original siege clock
-  march_model.py    original march model v2
-
-/results         acceptance baselines the battery compares against
 /data            calibration.json (the target file for battery grading)
 ```
 
@@ -183,7 +163,7 @@ make sensitivity     # class-A constant perturbation report (M7.1; never a gate)
 
 Every grade-A target is a pytest assertion. Grade-B/C targets are printed as findings, not failures. Every mechanic change must rerun the battery. New scenarios ship with new battery entries.
 
-**Current status: 14/14 grade-A targets green.**
+**Current status: 29/29 grade-A targets green, with 5 grade-B findings printed as warnings.**
 
 Current known misses (open ledger, not bugs):
 - `Isandlwana line defender_dead_frac`: ~40% vs target 50–90% — convergent horn fires at Carrhae/Sphacteria; Isandlwana line still needs terrain-trap pursuit (post-M7)
@@ -193,70 +173,7 @@ Current known misses (open ledger, not bugs):
 
 ### Constants
 
-Class A constants in `core/constants.py` are frozen. Changing one requires a battery run and a note in `results/`. They are identical for every human — this is Law 1.
-
----
-
-## Ren'Py client and the vertical slice
-
-### Running the client
-
-**From source (all platforms):**
-
-1. Install [Ren'Py 8.5.3](https://www.renpy.org/latest.html) — exactly this version; the bundled Python must be 3.12.
-2. numpy 2.4.6 is already vendored in `clients/renpy/game/python-packages/` — no separate install needed.
-3. Launch:
-
-```bash
-# Mac / Linux — SDK CLI
-/path/to/renpy-8.5.3-sdk/renpy.sh clients/renpy
-
-# Windows — SDK CLI
-\path\to\renpy-8.5.3-sdk\renpy.exe clients/renpy
-
-# Or use the Ren'Py GUI launcher: add project → point at clients/renpy/ → Launch
-```
-
-**Mac distributed build** (when a `.app` is provided): open the `.app` directly; numpy is bundled inside.
-
-> **Linux/Windows note:** the distributed build ships only a `cp312-cp312-macosx_11_0_arm64` numpy wheel, so non-Mac users must run from source with the SDK as above.
-
-The slice entry point is `label slice_start` in `clients/renpy/game/slice.rpy`. It runs a single Agincourt engagement (seed 42 by default).
-
----
-
-The Ren'Py client (`clients/renpy/`) is a visual novel skin over the same headless sim. Nothing in `core/` knows Ren'Py exists. The integration has three layers:
-
-```
-Layer 3  game/*.rpy         scenes, menus, screens, rollback config
-Layer 2  bridge.py          plain serializable dicts — the only thing that crosses
-Layer 1  core/              sim, RNG, battery — imports nothing from Ren'Py
-```
-
-Every public function in `bridge.py` returns plain Python types (dicts, lists, ints, strs, floats). No numpy scalars, no sim objects. Ren'Py pickles save state from `SaveCapsule`; battles reconstruct from their seed rather than persisting RNG state. The bridge test suite (`tests/test_renpy_bridge.py`, 99 assertions) verifies layer isolation, numpy transience, and JSON serializability.
-
-**Model A (recommended):** vendor numpy 2.4.6 (`cp312` wheel) into Ren'Py's bundled Python 3.12 interpreter and `import core.chain` inside `init python:`. Re-pin to 3.12 and re-bless golden hashes. **Model B (fallback):** run the sim as a subprocess, exchange JSON over a pipe — bit-identical to CI but requires IPC plumbing. The layer contract is identical either way.
-
-### Vertical slice — "One Order, One Battle, One Truth"
-
-**Entry point:** `label slice_start` in `clients/renpy/game/slice.rpy`.
-
-The slice is a falsifiable experiment, not a demo. **Hypothesis under test:** *command-under-uncertainty — partial knowledge, one irrevocable order delayed by geography, living with the consequence, a record you must see through — is compelling in ten minutes.*
-
-The loop in seven steps (spec: `docs/marchland-vertical-slice.md`):
-
-1. **Table** — three belief markers: `*` your line (confirmed), `~` enemy column (scouted, 2h old), `?` horse beyond the wood (rumored). The cavalry is the crux.
-2. **Contact report** — captain portrait; one brief, two unknowns.
-3. **Irrevocable order** — three choices; `renpy.block_rollback()` fires on commit:
-   - *Hold the ridge* — stakes active, cavalry balks (`horse_balk` event fires, chronicled)
-   - *Refuse — withdraw over the bridge* — no battle, trace holds an absence
-   - *Offer open battle* — stakes absent, cavalry rides through
-4. **In-flight wait** — HOLD on the Hill (wider view, latency 1) or MOVE to the Knot (latency 0, leader-risk lottery). Not dead time: the order is already irrevocable.
-5. **Headless battle** — `run_slice_battle(seed, order)` in the bridge; deterministic from `(scenario, seed)`.
-6. **Chronicle** — the tapestry's prose: sympathetic emphasis, correct outcome, wrong mechanism.
-7. **Reveal** — toggle to the raw death-certs. Pursuit deaths outnumber pre-break deaths. The captain died in the ditch, after the line was already gone. The chronicle's drama was imprecise about the mechanism. **Hard to predict, easy to explain, recorded imperfectly.**
-
-It **passes** if a naive playtester hesitates before committing, reacts to the outcome, and re-reads at the toggle. It **fails** if the order feels arbitrary, the wait reads as dead time, or the scrub reads as a gimmick. Failure means the core loop needs rethinking before building the season, the officer integration, or a line of art — and that is the entire value of the slice.
+Class A constants in `core/constants.py` are frozen. Changing one requires a battery run and a note in the commit message. They are identical for every human — this is Law 1.
 
 ---
 
@@ -319,10 +236,7 @@ Intervention levers shown alongside: `dispatch_officer`, `pay_arrears`, `rest_id
 
 ## Going deeper
 
-- [00-BIBLE.md](docs/00-BIBLE.md) — the complete buildable specification: all 10 Laws, architecture, frozen constants, schemas, the battery, full game design, presentation, and the milestone plan
-- [01-essay-the-peasants-who-wouldnt-run.md](docs/01-essay-the-peasants-who-wouldnt-run.md) — the argument for why this approach to historical simulation
-- [docs/marchland-vertical-slice.md](docs/marchland-vertical-slice.md) — vertical slice spec: hypothesis, ruthless scope, 7-step walkthrough, build order, pass/fail criteria
-- [docs/marchland-renpy-integration.md](docs/marchland-renpy-integration.md) — Ren'Py integration architecture: three-layer contract, Model A/B, save discipline, rollback partition
-- [docs/](docs/) — twenty-one design addenda (A–U), the reasoning behind each system
-- [code/](code/) — a frozen historical prototype; `core/` has diverged (M1+) and is now the canonical implementation
-- [results/](results/) — acceptance baselines with source grades and notes on every miss
+- [BIBLE.md](BIBLE.md) is the specification: the 10 Laws, architecture, frozen constants, schemas, the battery, the game design and the milestone plan.
+- [CLAUDE.md](CLAUDE.md) is the build guide: layout, commands, rules for changing the sim, and the open ledger.
+- [PLAYTEST.md](PLAYTEST.md) is the guide for a first-time player.
+- The design addenda (A–Z), the pre-port reference code, the result baselines and the Ren'Py client were removed in the December 2026 cleanup. They remain in git history at commit `cc8fa5c`.

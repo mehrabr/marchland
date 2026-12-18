@@ -7,17 +7,11 @@
 
 ## What you're testing
 
-Two things share this release:
-
-**1. The CLI vertical slice** — a full interactive campaign season in the terminal: muster, march, siege, battle, patron audit, winter court. This is the main playtest target.
-
-**2. The Ren'Py vertical slice** (`clients/renpy/`) — a 10-minute single-order engagement prototype. Requires the Ren'Py SDK (see below). Tests one hypothesis: *is command-under-uncertainty compelling in ten minutes?*
-
-The CLI slice is the easier entry point. Start there.
+The CLI vertical slice: a full interactive campaign season in the terminal, covering muster, march, siege, battle, patron audit and winter court.
 
 ---
 
-## Setup (CLI slice — recommended start)
+## Setup
 
 ```bash
 # 1. Clone the repo
@@ -25,7 +19,7 @@ git clone https://github.com/mehrabr/marchland.git
 cd marchland
 
 # 2. Create a Python 3.12 virtual environment
-#    (Python 3.12.x required — Ren'Py 8.5.3 bundles 3.12; other minors untested)
+#    (Python 3.12.x required; the golden hashes are blessed under 3.12)
 python3.12 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 
@@ -54,8 +48,6 @@ Cross-architecture bit-identity (x86 vs Apple Silicon) is **not** guaranteed. Ea
 
 ## What to pay attention to
 
-The playtest spec lives at `docs/marchland-vertical-slice.md`. The short version:
-
 **Does the order feel irrevocable?** You should hesitate before committing. If it feels arbitrary, that's a finding.
 
 **Does the wait read as tension?** Between issuing an order and seeing its effect, is there something to do with that uncertainty? Or is it dead time?
@@ -76,19 +68,7 @@ python -m battery.ci
 python -m tools.receipts_grep
 ```
 
-Expected output: `CI GREEN: all grade-A targets pass. Grade-B warnings: 5` (known misses, not bugs — see `results/calibration_regrade.json`).
-
----
-
-## Ren'Py slice (optional — requires Ren'Py SDK)
-
-The Ren'Py vertical slice is in `clients/renpy/`. To run it:
-
-1. Install [Ren'Py 8.5.3](https://www.renpy.org/latest.html) (exactly — the bundled Python must match 3.12)
-2. Point the Ren'Py launcher at `clients/renpy/` as the project directory
-3. Launch
-
-The slice runs a single Agincourt engagement (seed 42 by default). It demonstrates the command-under-uncertainty loop in visual novel form: Table with uncertainty glyphs, one officer contact report, one irrevocable order, outcome, chronicle, trace reveal.
+Expected output: `CI GREEN: all grade-A targets pass. Grade-B warnings: 5` (known misses, not bugs — see `data/calibration.json`).
 
 ---
 
