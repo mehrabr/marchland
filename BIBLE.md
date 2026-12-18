@@ -1,5 +1,5 @@
 # MARCHLAND — The Design Bible
-### The complete buildable specification. Everything in this document is backed by a design addendum (docs/) and, where marked ▣, by running validated code (code/, results/).
+### The complete buildable specification. Everything in this document is backed by a design addendum and, where marked ▣, by code that ran and passed the battery. The design addenda, reference code and result baselines were removed from the tree in the December 2026 cleanup and remain in git history at commit cc8fa5c.
 
 **How to use this in a Claude Code project:** this document is the spec; the addenda are the reasoning; the code is the reference implementation of three subsystems; the results are the acceptance baselines. Start at Part VIII (the build plan), keep Part V (the battery) green at all times, and treat Part I as non-negotiable.
 
@@ -24,7 +24,7 @@
 
 **One model, three tiers** (Addendum F): BP-**Field** (1 agent = 1 man; attention arcs, bond graphs — offline lab + flagship set-pieces) / BP-**Lattice** ▣ (1 agent ≈ 5–10 men; density fields — the workhorse, every fought battle) / BP-**Front** (fitted response curves — skirmishes, AI lookahead; re-fitted in CI from Lattice ensembles whenever mechanics change). Tiers share state variables, not just outcomes (`enemy_bearing_spread` is one number at three radii: a soldier's panic, a wing's envelopment, an operational encirclement). The Day Layer ▣ (march/siege clocks) and the campaign graph sit above, exchanging state through the chain protocol (Part III-D).
 
-**Headless core + clients.** The simulation is an engine-agnostic library (target: Rust; reference: Python in code/). Determinism: per-agent RNG substreams; replay = (inputs, seed, sim-version); deterministic mode = hazard accumulation with **separate streams per event type** and quasi-random placement (shared accumulators alias catastrophically — Addendum E §3). Clients are trace players: CLI first, Unity/Unreal later (Part VII).
+**Headless core + clients.** The simulation is an engine-agnostic library (target: Rust; current: Python in core/). Determinism: per-agent RNG substreams; replay = (inputs, seed, sim-version); deterministic mode = hazard accumulation with **separate streams per event type** and quasi-random placement (shared accumulators alias catastrophically — Addendum E §3). Clients are trace players: CLI first, Unity/Unreal later (Part VII).
 
 **Proposed Claude Code repo layout:**
 ```
@@ -37,7 +37,7 @@
 
 ---
 
-## PART III — THE MODELS (frozen constants; reference code in code/)
+## PART III — THE MODELS (frozen constants; code in core/)
 
 ### III-A. BP-Lattice battle resolver ▣ (`marchland_toy.py`; Addenda B, D, E, R)
 Grid-density approximation; 2m cells, 2s ticks; 9-cell smoothed fields per side (standing, routing, persistent dead-piles decaying ×0.985/tick).
@@ -84,7 +84,7 @@ Models compose by field mapping, never by assertion: siege → `fit = N·(1−un
 
 ---
 
-## PART V — THE VALIDATION BATTERY ▣ (CI gate; results/ holds baselines)
+## PART V — THE VALIDATION BATTERY ▣ (CI gate; targets in battery/entries/ and data/calibration.json)
 
 | entry | targets (grade) | status |
 |---|---|---|
@@ -120,7 +120,7 @@ Rule: every mechanic change reruns the battery; new content ships with new entri
 ## PART VIII — THE BUILD PLAN
 
 **Prototype 0 — Claude Code, CLI, the 1415 vertical slice** ("the Commission of Harfleur"):
-M0 port code/ into /core with tests pinned to results/ baselines (regression green).
+M0 port the reference code into /core with tests pinned to its baselines (regression green).
 M1 the two surviving misses: phase pacing (assault waves, lulls, re-forming) + relief roles; re-run battery — *Hastings becoming contested and the square holding are the milestones.*
 M2 chain runner: one command plays siege→march→battle with the protocol fields; chronicle generator v0 (trace → prose with citations to certificates).
 M3 the commission wrapper: dealt hand, the season clock, the audit from a belief DB, winter court as text scenes; opportunity feed (officer proposals via a stub Front tier).
@@ -136,4 +136,4 @@ M6 playtest gate: Kriegsspieler + Student personas; the covenant stated up front
 
 Engine: phase pacing · relief/rotation roles · converging-horn pursuit + terrain traps (the Isandlwana kill-share) · BP-Front fitting + CI re-fit · intercept race on the graph (1066 double-march battery entry) · sack state + forage circuits (L-spec) · depletion-while-static as the burn clock · green-fodder season gate · riverine/rail mode rows · rupture mechanics (catastrophe-as-license, doctrine shock, scars) · wounded/escort, quarter signals, ransom objects in-engine · horse agents at Field tier. Product: chronicle prose quality bar · idle-tension playtests · aging that bites · the multi-vocal Archive · battery published with its historiography. Hard engineering: cross-platform determinism · replay version pinning · the crush degradation mode.
 
-*The archive's docs/ folder holds the complete reasoning (main doc + Addenda A–U); code/ the reference implementations; results/ the baselines this bible's claims cite.*
+*The complete reasoning (main doc + Addenda A–Z), the reference implementations and the baselines this bible's claims cite are in git history at commit cc8fa5c.*

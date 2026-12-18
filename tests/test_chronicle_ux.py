@@ -3,7 +3,7 @@ trace in a vantage voice with sympathies — no engine numbers on the wall, magn
 preserved, and the grounding rule unchanged (every line still cites an event,
 surfaced on demand via the inspection path).
 
-Spec: docs/marchland-presentation-redesign-spec.md §3 and §5 checklist.
+Spec: the presentation redesign spec, §3 and §5 checklist (git history, commit cc8fa5c).
 """
 import re
 

@@ -739,7 +739,15 @@ def _operations_phase(state: SeasonState, io: _IO) -> None:
             ) or (
                 state.march_result is not None and state.battle_result is None
             )
-            if ops_incomplete:
+            if state.pending_orders:
+                n = len(state.pending_orders)
+                io.print(f"  {n} order{'s are' if n != 1 else ' is'} still in transit and will "
+                         "not be carried out ('wait' or 'hold' lets the rider arrive).")
+                io.print("  Close operations? [yes/no]:")
+                answer = io.input("> ").strip().lower()
+                if answer not in ('yes', 'y'):
+                    continue
+            elif ops_incomplete:
                 if state.march_result is None:
                     io.print("  You have not yet marched or engaged. Close operations? [yes/no]:")
                 else:
@@ -802,7 +810,8 @@ def _audit_phase(state: SeasonState, io: _IO) -> None:
     io.print()
 
     mission_spec = MISSIONS.get(state.commission.mission, {})
-    obj_label = mission_spec.get('objective_label', state.commission.mission)
+    raw_label = mission_spec.get('objective_label', state.commission.mission)
+    obj_label = _OBJECTIVE_PROSE.get(raw_label, raw_label.replace('_', ' '))
 
     if mission_believed:
         io.print(f"  Patron believes: {obj_label} — ACHIEVED.")
@@ -867,8 +876,8 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
 
     # Standing, spoken in the world; the reckoning is behind 'inspect favor'.
     io.print()
-    io.print(f"  The season is closed. In {patron}'s regard you stand as a "
-             f"man of {credit_label}.")
+    io.print(f"  The season is closed. In {patron}'s regard "
+             f"{_STANDING_PROSE.get(credit_label, 'you stand at ' + credit_label)}.")
     if state.inspector.ledger:
         io.print()
         state.inspector.render_favor(io)
@@ -876,12 +885,36 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
         io.print("  (type 'inspect favor' to see the reckoning behind his regard)")
 
 
+# Court prose for the mission registry's objective labels and the culture
+# files' favor labels, so internal identifiers never reach the player.
+_OBJECTIVE_PROSE = {
+    'place_taken':       'taking of the place',
+    'field_held':        'holding of the field',
+    'country_harried':   'harrying of the country',
+    'garrison_relieved': 'relief of the garrison',
+    'convoy_delivered':  'delivery of the convoy',
+    'position_held':     'holding of the position',
+    'army_arrived':      'arrival of the army',
+    'town_pacified':     'pacifying of the town',
+}
+
+_STANDING_PROSE = {
+    'censure':       'you stand under censure',
+    'cold shoulder': 'you are given the cold shoulder',
+    'neutral':       'you stand neither high nor low',
+    'favor':         'you stand in favor',
+    'acclaim':       'you stand in acclaim',
+}
+
+
 def _print_court_scene(state: SeasonState, io: _IO,
                        credit_label: str, favor: float) -> None:
     patron = state.commission.patron
     mission = state.commission.mission
     mission_spec = MISSIONS.get(mission, {})
-    obj_label = mission_spec.get('objective_label', mission)
+    obj_label = _OBJECTIVE_PROSE.get(
+        mission_spec.get('objective_label', mission),
+        mission_spec.get('objective_label', mission).replace('_', ' '))
 
     believed_success = patron_believes_success(mission, state.belief_db)
     qp = state.quarter_policy
@@ -896,7 +929,7 @@ def _print_court_scene(state: SeasonState, io: _IO,
     elif credit_label == 'neutral':
         io.print(f"  {patron} acknowledges the season's service.")
         if not believed_success:
-            io.print(f"  The {obj_label} falls short of the commission's terms.")
+            io.print("  The season falls short of the commission's terms.")
     else:
         io.print(f"  {patron} is displeased.")
         if not believed_success:

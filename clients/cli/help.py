@@ -128,7 +128,7 @@ changes it? If it cannot be changed by an action, it should not exist.
 Receipt classes:
   A — bodies (every human, every era; identical across all forces)
       e.g., lam0=0.0008 base hazard; SPEED=2.5mph; THIRST_K=0.06/day
-      Changing a Class A constant requires a battery run + note in results/.
+      Changing a Class A constant requires a battery run + note in the commit message.
 
   B — technology (equipment, transport; receipts at muster)
       e.g., armor=0.80, ranged=1, ammo=8, wagon carriers

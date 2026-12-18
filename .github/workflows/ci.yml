@@ -23,7 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Model A (Ren'Py 8.5.3 bundled interpreter): pin to 3.12.
       # If GOLDEN_HASH / CHAIN_GOLDEN_HASH fail here, regenerate under cp312
       # using the commands in tests/test_reproducibility.py and commit updated hashes.
       - name: Set up Python 3.12

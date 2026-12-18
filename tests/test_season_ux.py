@@ -378,3 +378,34 @@ def test_ux10_season_ops_help_documents_bare_help():
            'no arg' in _OPERATIONS_HELP.lower(), (
         "Season ops help must document that bare 'help' lists available topics"
     )
+
+
+# ------------------------------------------------------------------
+# Cleanup: orders in transit, and internal labels kept out of court prose
+
+
+def test_done_with_orders_in_transit_prompts_confirmation():
+    """Queuing an order and typing 'done' before the rider arrives must warn."""
+    module = importlib.import_module('core.cultures.harfleur_1415')
+    commission = generate_commission(module.CULTURE, np.random.default_rng(42))
+    state = SeasonState(commission, 42, instant_orders=False)
+    io = _MockIO(['siege', 'wait', 'done', 'no', 'done', 'yes'])
+    _operations_phase(state, io)
+    joined = '\n'.join(io.lines)
+    assert state.pending_orders, "The siege order should still be in transit"
+    assert 'still in transit' in joined
+    assert state.done
+
+
+def test_court_and_audit_prose_hide_internal_labels():
+    """Objective and favor identifiers must not reach the player verbatim."""
+    from clients.cli.season import run_season
+    state = run_season('harfleur_1415', seed=1, auto_commands=['', 'done'])
+    io = _MockIO([])
+    _audit_phase(state, io)
+    from clients.cli.season import _winter_court_phase
+    _winter_court_phase(state, io)
+    joined = '\n'.join(io.lines)
+    assert 'place_taken' not in joined
+    assert 'man of' not in joined
+    assert 'you stand' in joined or 'cold shoulder' in joined

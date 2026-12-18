@@ -7,7 +7,7 @@ Class labels:
   D = institutions (doctrine, officers, pay)
   E = trained capacities (drill error, ammo handling)
 
-Changing any Class A constant requires a battery run and a note in results/.
+Changing any Class A constant requires a battery run and a note in the commit message.
 """
 
 # ---- Battle: Class A (bodies) ----
