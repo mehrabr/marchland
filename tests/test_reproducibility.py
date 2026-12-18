@@ -5,10 +5,10 @@ Cross-arch is NOT covered — float reductions (np.exp, sum, median) are libm/BL
 These hashes are the tripwires: if the numpy version changes, or an RNG call is reordered,
 a hash flips and the change is caught before it silently breaks replay.
 
-Model A (Ren'Py) re-pin note:
-  pyproject.toml and CI now target Python 3.12 (cp312) to match Ren'Py 8.5.3's bundled
-  interpreter. numpy's PCG64 RNG is pure C so the streams should be identical across
-  Python minor versions, but if hashes fail under cp312, regenerate with:
+Python pin note:
+  pyproject.toml and CI target Python 3.12 (cp312). numpy's PCG64 RNG is pure C so the
+  streams should be identical across Python minor versions, but if hashes fail under
+  cp312, regenerate with:
 
     python3.12 -c "
     import hashlib, json
