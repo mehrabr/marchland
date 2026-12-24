@@ -99,24 +99,24 @@ STATIONS — where your body is
 No eye without a body. Your information is scoped to your station.
 You see what your station's body can see — nothing more.
 
-  CAMP        latency 2 days   lottery 0.0%/day   dispatch view only
-  HILL        latency 1 day    lottery 0.2%/day   landscape view
-  KNOT        latency 0 days   lottery 1.0%/day   sightlines
-  FRONT_RANK  latency 0 days   lottery 5.0%/day   nearby units
+  camp         orders take 2 days   no danger        you know only what is reported to you
+  hill         orders take 1 day    0.2% a day       you see the lie of the land
+  knot         orders go at once    1.0% a day       you see the field and what is near you
+  front_rank   no orders can go     5.0% a day       you see only what is about you
 
-Latency: orders issued from CAMP arrive at the cohort 2 days later.
-         The pending rider's ETA is visible in the Table.
+Orders: an order sent from the camp reaches the army 2 days later. The rider's
+        day of arrival is shown on the Table. From the front rank you cannot
+        send orders at all; ride back to the knot, the hill or the camp.
 
-Lottery: each day at HILL+, a small chance the commander takes a wound.
-         Leader-risk. History's commanders died at the front.
+Danger: every day you spend at a station, and every day you ride between
+        them, carries that chance of a wound. A wound costs you standing
+        with your patron.
 
-Information sources and what each station can see:
-  dispatch     → all stations (riders report back to camp)
-  landscape    → HILL, KNOT, FRONT_RANK
-  sightlines   → KNOT, FRONT_RANK
-  nearby_units → FRONT_RANK only
+What you know: your own army's report of a finished siege, march or battle
+        reaches you at any station. What you see for yourself depends on
+        where you stand.
 
-'station knot' — move to KNOT, paying travel days and rolling the lottery.\
+'move knot' — ride to the knot. It takes days, and the road has its own danger.\
 """,
 
     'receipts': """\
@@ -188,8 +188,8 @@ shied" must trace to a horse_balk event with time T and location. No fabrication
 
 The trace is not shown during play — it is ground truth beneath what anyone believes.
 The patron never reads it. You can inspect it after a session:
-  python tools/chronicle.py <trace.json>
   python -m clients.cli 1415 --out-dir traces/
+  python -m tools.chronicle traces/chain_1415_traces.json --citations
 
 Every battle replays bit-identically from (inputs, seed). The trace is the
 certificate of reproducibility.\

@@ -94,7 +94,7 @@ Where your body sits determines what you know and what levers you hold:
 | Hill | Landscape overview | Scout reports |
 | Camp | Last dispatch | Rider travel time |
 
-Moving between stations costs time and runs the leader-risk lottery.
+Moving between stations costs time, and every day at a station or on the road between them carries that station's danger of a wound. Orders cannot be sent from the front rank.
 
 ### The chronicle
 
@@ -132,7 +132,7 @@ After a battle or season, the chronicle generator produces a prose account — o
 /clients
   cli/             the dispatch game (text interface)
     main.py          entry point: tutorial / 1415 / season
-    season.py        interactive season loop (M7.A: scene-based, HOLD/MOVE)
+    season.py        interactive season loop (orders, hold/move/wait, audit, winter court)
     tutorial.py      tutorial mission with parenthetical receipts
     table.py         Table renderer: uncertainty glyphs + sentiment field (M7.6)
     covenant.py      covenant screen (printed once at game start)

@@ -91,6 +91,7 @@ Run all four checks before pushing. CI runs them on Python 3.12 with `numpy==2.4
 - **One army.** The culture file deals the army; `core/army.py` and `core/chain.py` carry it through every phase. Do not hardcode a headcount in a client or set a marching side's cohort sizes by hand.
 - **Read battle results by side name.** Use `result['winner']` and the helpers in `core/scenarios/sides.py`; do not compare `win` to 0 or 1 outside the resolver.
 - **Two belief stores.** `SeasonState.patron_beliefs` holds what dispatches told the patron and feeds the audit. `commander_beliefs` holds what the player knows and feeds the Table. Never write a sighting into the patron's store.
+- **Order of operations.** The siege comes before the march and the march before the battle; `season.py` refuses an order whose predecessor is unsettled, and no operation runs past the season deadline.
 - **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `objective_prose` in `core/missions.py` and `career['standing']` in the culture files).
 
 ## Dependency stack
@@ -118,14 +119,15 @@ Game-side gaps:
 - Siege and march losses fall on cohorts in proportion to strength; no phase tracks losses per cohort.
 - The tutorial escort is 2,000 men, which is large for an escort. It is sized to what the skirmish scenario fights.
 - A season offers about four decisions (quarter policy, siege tactic, march pace, engage or withdraw).
-- Siege, march and battle orders can all be queued on day 0, before any result is known.
+- At any station the commander learns a finished operation's full result at once; only what he sees for himself differs by station.
+- A season in which nothing is done still ends at neutral standing.
 - `core/officer.py` is not wired into battles, so subordinates never refuse, misread or exploit.
 - `clients/cli/season.py` is over 1,000 lines and holds orders, audit and court in one module.
 
 ## Next
 
 1. Put the tutorial and one season in front of three to five strangers, using the three tests in `PLAYTEST.md`. Record what they say before changing mechanics.
-2. Gate later orders on earlier results, so the season forces decisions under what the Table shows.
+2. Delay the army's report to the commander by his station's distance, so the Table differs by where he stands.
 3. Wire the officer model into one battle and show each refusal or misreading with its cause on screen.
 
 A graphical client and a Rust port wait until the text game holds a stranger's attention.

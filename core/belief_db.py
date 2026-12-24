@@ -40,8 +40,11 @@ class BeliefDB:
     # Write path: rider dispatches
 
     def receive_dispatch(self, phase: str, claims: Dict[str, Any],
-                         confidence: float) -> None:
-        """Record a rider's dispatch into this observer's belief state.
+                         confidence: float, source: str = 'dispatch') -> None:
+        """Record a report into this observer's belief state.
+
+        `source` is 'dispatch' for a rider's letter. A commander's own army
+        reporting to him is 'subordinate_report', which every station can read.
 
         confidence: 1.0 = fresh rider, clear account;
                     0.7 = second-hand or partial;
@@ -51,7 +54,7 @@ class BeliefDB:
             self._beliefs[phase] = {}
         for claim, value in claims.items():
             # Later dispatches overwrite earlier ones (rider with fresher news)
-            self._beliefs[phase][claim] = (value, confidence, 'dispatch')
+            self._beliefs[phase][claim] = (value, confidence, source)
 
     def observe(self, phase: str, claims: Dict[str, Any],
                 source: str) -> None:

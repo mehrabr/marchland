@@ -384,3 +384,31 @@ def generate_chronicle(trace: Dict[str, Any]) -> str:
             order.append(ln.phase)
         by_phase[ln.phase].append(ln.prose)
     return "\n\n".join(" ".join(by_phase[ph]) for ph in order)
+
+
+def main(argv=None) -> int:
+    """Print the chronicle for a saved trace file (as written by `1415 --out-dir`)."""
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description="Print the chronicle for a saved trace.")
+    ap.add_argument("trace_file", help="JSON file holding one composed trace or a list of them")
+    ap.add_argument("--index", type=int, default=0, help="which trace in a list (default 0)")
+    ap.add_argument("--citations", action="store_true",
+                    help="show the trace event behind each sentence")
+    args = ap.parse_args(argv)
+    with open(args.trace_file) as fh:
+        data = json.load(fh)
+    traces = data if isinstance(data, list) else [data]
+    if not 0 <= args.index < len(traces):
+        ap.error(f"--index must be between 0 and {len(traces) - 1}")
+    trace = traces[args.index]
+    if args.citations:
+        for prose, citation in chronicle_with_citations(trace):
+            print(f"{prose}\n    [{citation}]")
+    else:
+        print(generate_chronicle(trace))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

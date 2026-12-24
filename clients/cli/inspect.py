@@ -23,6 +23,8 @@ already exist; it computes no simulation.
 """
 from typing import Any, Dict, List, Optional
 
+from core.army import MEN_PER_AGENT
+
 
 # ------------------------------------------------------------------
 # Receipt class taxonomy (presentation labels only)
@@ -83,7 +85,7 @@ class Inspector:
         for line in self.explain_lines:
             io.print(f"    {line}")
 
-    def render_favor(self, io) -> None:
+    def render_favor(self, io, closing: bool = False) -> None:
         b = self.favor_breakdown
         if not b:
             io.print("  (No favor reckoning yet — the season has not been judged.)")
@@ -94,7 +96,8 @@ class Inspector:
         io.print(f"    {credit:<16} {b['mission_delta']:+.2f}")
         io.print(f"    quarter          {b['quarter_delta']:+.2f}")
         io.print(f"    {'=' * 22}")
-        io.print(f"    standing         {b['total']:.2f}   [each a receipt — type 'help receipts']")
+        tail = "" if closing else "   [each a receipt — type 'help receipts']"
+        io.print(f"    standing         {b['total']:.2f}{tail}")
 
 
 # ------------------------------------------------------------------
@@ -107,6 +110,12 @@ def _count_words(n: int) -> str:
         return "no"
     if n % 100 == 0 and n < 1000:
         return _cap(_spell_cardinal(n))
+    if n >= 1000:
+        thousands, rest = divmod(int(round(n / 100.0) * 100), 1000)
+        words = f"{_spell_cardinal(thousands)} thousand"
+        if rest:
+            words += f" {_spell_cardinal(rest)}"
+        return _cap(words)
     if n >= 100:
         rounded = int(round(n / 10.0) * 10)
         return _cap(_spell_cardinal(rounded))
@@ -120,7 +129,7 @@ def captain_eye(cohort: Dict[str, Any]) -> str:
     'well-harnessed — they'll take a blow that would fell a lighter man'.
     """
     label = cohort.get('label', 'men').lower()
-    n = cohort.get('n', 0)
+    n = cohort.get('n', 0) * MEN_PER_AGENT   # receipts count agents; speak in men
 
     armor = cohort.get('armor', 0.0)
     if armor >= 0.7:
@@ -220,7 +229,7 @@ def render_cohort_inspect(commission, subject: str, io) -> bool:
         io.print(f"  No cohort '{subject}'. Try: {', '.join(labels)}  (or 'favor')")
         return False
 
-    io.print(f"  {match.get('label', 'Cohort')} · {match.get('n', 0)}")
+    io.print(f"  {match.get('label', 'Cohort')} · {match.get('n', 0) * MEN_PER_AGENT:,} men")
     for line in _cohort_receipt_lines(match):
         io.print(f"    {line}")
     io.print(f"    {_RECEIPTS_FOOTER}")

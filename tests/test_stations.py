@@ -59,8 +59,9 @@ class TestStationRegistry:
         for s, spec in STATIONS.items():
             assert isinstance(spec.information_set, frozenset)
 
-    def test_camp_information_set_dispatches_only(self):
-        assert STATIONS[Station.CAMP].information_set == frozenset({'dispatch'})
+    def test_camp_information_set_is_reports_only(self):
+        assert STATIONS[Station.CAMP].information_set == frozenset(
+            {'dispatch', 'subordinate_report'})
 
     def test_information_set_is_the_visibility_table(self):
         """station_can_see reads information_set; pin the full matrix."""
@@ -70,9 +71,13 @@ class TestStationRegistry:
             Station.KNOT:       {'dispatch', 'landscape', 'sightlines', 'nearby_units'},
             Station.FRONT_RANK: {'nearby_units'},
         }
+        # the army's own report reaches its commander wherever he stands
+        for sources in expected.values():
+            sources.add('subordinate_report')
         for station, sources in expected.items():
             assert STATIONS[station].information_set == frozenset(sources)
-            for src in ('dispatch', 'landscape', 'sightlines', 'nearby_units', 'unknown'):
+            for src in ('dispatch', 'landscape', 'sightlines', 'nearby_units',
+                        'subordinate_report', 'unknown'):
                 assert station_can_see(station, src) == (src in sources)
 
     def test_observation_source(self):
@@ -396,7 +401,8 @@ class TestRenderTable:
         db.receive_dispatch('siege', {'outcome': 'NEGOTIATED'}, confidence=0.9)
         io = _CapturingIO()
         render_table(day=40, station_state=ss, belief_db=db, pending_orders=[], io=io)
-        assert any('NEGOTIATED' in line for line in io.lines)
+        assert any('rendered on terms' in line for line in io.lines)
+        assert not any('NEGOTIATED' in line for line in io.lines)
 
     def test_render_table_camp_does_not_show_landscape_obs(self):
         """At CAMP, landscape observations must not appear in the table."""
@@ -414,7 +420,7 @@ class TestRenderTable:
         db.observe('battle', {'won': True}, source='sightlines')
         io = _CapturingIO()
         render_table(day=5, station_state=ss, belief_db=db, pending_orders=[], io=io)
-        assert any('True' in line or 'won' in line for line in io.lines)
+        assert any('Agincourt — the day: ours' in line for line in io.lines)
 
     def test_render_table_shows_latency_note_at_camp(self):
         ss = StationState()

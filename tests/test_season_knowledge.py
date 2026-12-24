@@ -120,10 +120,12 @@ def test_decision_event_indexes_like_a_tuple():
 # ------------------------------------------------------------------
 # Prisoners come from the enemy's captured count
 
-def _ransom_lines(cap: int):
+def _ransom_lines(cap: int, told: bool = True):
     state = _state()
     state.battle_result = {'win': 0, 's': [{'dead': 900, 'cap': 0},
                                            {'dead': 5000, 'cap': cap}]}
+    if told:
+        state.patron_beliefs.receive_dispatch('battle', {'won': True}, 0.9)
     io = _MockIO([])
     _print_ransoms(state, io, HARFLEUR['career'])
     return '\n'.join(io.lines)
@@ -133,6 +135,10 @@ def test_season_prisoners_are_the_enemy_captured():
     out = _ransom_lines(cap=120)
     assert 'Prisoners: 120 men taken.' in out
     assert '500' not in out          # not a tenth of the enemy dead
+
+
+def test_court_reckons_no_ransom_for_a_victory_it_never_heard_of():
+    assert 'Prisoners' not in _ransom_lines(cap=120, told=False)
 
 
 def test_season_no_captives_prints_no_prisoners_line():
