@@ -167,7 +167,7 @@ At the audit, patron beliefs are compared to the trace ground truth:
   DIFFER → patron believes something different from the trace
   —      → trace has no verifiable analog for this claim
 
-The winter court is judged from the patron's belief_db, not the trace.
+The winter court is judged from what the patron has been told, not the trace.
 If you send no dispatch after a battle, the patron cannot credit victory —
 even if you won. This is the game's epistemic gap.
 
@@ -186,7 +186,7 @@ The trace is the only omniscient object in the game. It records every:
 Chronicles cite the trace. Every prose statement that says "the left horse
 shied" must trace to a horse_balk event with time T and location. No fabrication.
 
-The trace is not shown during play — it is ground truth beneath the belief_db.
+The trace is not shown during play — it is ground truth beneath what anyone believes.
 The patron never reads it. You can inspect it after a session:
   python tools/chronicle.py <trace.json>
   python -m clients.cli 1415 --out-dir traces/

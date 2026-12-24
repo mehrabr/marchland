@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from core.commission import (
-    Commission, generate_commission, apply_quarter_policy, muster_summary,
+    Commission, generate_commission, apply_quarter_policy,
     standing_for, army_men,
 )
 from core.belief_db import BeliefDB, trace_to_summary
@@ -53,7 +53,7 @@ from core.siege import run_siege
 from core.march import run_march
 from core.lattice import Battle
 from core.chain import siege_to_march, march_to_battle
-from core.stations import Station, STATIONS, StationState
+from core.stations import Station, STATIONS, StationState, observation_source
 from clients.cli.inspect import (
     Inspector, captain_eye, muster_hint, dispatch as inspect_dispatch,
 )
@@ -132,8 +132,8 @@ class SeasonState:
         self.seed = seed
         # Two stores of knowledge. The patron knows only what riders carried
         # to him; the commander knows what they saw and what the army reported.
-        self.patron_beliefs = BeliefDB()
-        self.commander_beliefs = BeliefDB()
+        self.patron_beliefs = BeliefDB(observer='patron')
+        self.commander_beliefs = BeliefDB(observer='commander')
         self.inspector = Inspector()
         self.trace_phases: List[Trace] = []
         self.composed_trace: Optional[Dict] = None
@@ -279,16 +279,6 @@ _DISPATCH_EXPLANATION = """\
 _FIELD_REPORT_CONFIDENCE = 0.90
 
 
-def _observation_source(station: Station) -> Optional[str]:
-    """How a commander at this station sees an operation, or None if blind."""
-    # replace with core.stations.observation_source after merge
-    return {
-        Station.KNOT: 'sightlines',
-        Station.HILL: 'landscape',
-        Station.FRONT_RANK: 'nearby_units',
-    }.get(station)
-
-
 def _phase_days(result: Dict) -> int:
     """Days an operation took: siege results say 'day', march results 'days'."""
     return result['day'] if 'day' in result else result['days']
@@ -368,7 +358,7 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
     }
     if state.station in (Station.HILL, Station.KNOT):
         state.commander_beliefs.observe(
-            'siege', partial_claims, source=_observation_source(state.station))
+            'siege', partial_claims, source=observation_source(state.station))
 
     full_claims = dict(partial_claims, casualties=result['dead'])
     _ask_dispatch(state, 'siege', io, full_claims, partial_claims)
@@ -423,7 +413,7 @@ def _run_march_op(state: SeasonState, io: _IO) -> None:
     }
     if state.station in (Station.HILL, Station.KNOT):
         state.commander_beliefs.observe(
-            'march', partial_claims, source=_observation_source(state.station))
+            'march', partial_claims, source=observation_source(state.station))
 
     # Casualties are the dead, as for siege and battle. Stragglers are men
     # fallen out who may yet rejoin; they are not reported as losses.
@@ -477,7 +467,7 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     if state.inspector.ledger:
         state.inspector.render_explain(io)
 
-    source = _observation_source(state.station)
+    source = observation_source(state.station)
     if source is not None:
         state.commander_beliefs.observe('battle', {
             'won': (result['win'] == 0),

@@ -86,7 +86,7 @@ Run all four checks before pushing. CI runs them on Python 3.12 with `numpy==2.4
 - **New scenarios ship with a battery entry** in `battery/entries/`.
 - **No numpy or sim objects leave `core/`.** Clients consume plain dicts and the trace.
 - **Documentation sync.** A change to a Law, a frozen constant, the reproducibility envelope or a named mechanism requires a matching `README.md` or `BIBLE.md` edit in the same commit.
-- **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `_OBJECTIVE_PROSE` in `clients/cli/season.py`).
+- **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `objective_prose` in `core/missions.py` and `career['standing']` in the culture files).
 
 ## Dependency stack
 

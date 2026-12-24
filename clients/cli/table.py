@@ -131,7 +131,7 @@ def _print_known(visible: Dict[str, Dict], io: Any) -> None:
         'battle': 'Battle of Agincourt',
     }
     if not visible:
-        io.print("    (nothing known — no dispatches received)")
+        io.print("    (nothing known yet)")
         return
 
     for phase in ('siege', 'march', 'battle'):
