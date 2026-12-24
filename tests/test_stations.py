@@ -13,7 +13,7 @@ import numpy as np
 
 from core.stations import (
     Station, STATIONS, StationSpec, StationState,
-    station_can_see, SOURCE_VISIBILITY,
+    station_can_see, observation_source,
 )
 from core.belief_db import BeliefDB
 from clients.cli.table import render_table, _confidence_glyph, _glyph_label, summarise_station
@@ -60,7 +60,29 @@ class TestStationRegistry:
             assert isinstance(spec.information_set, frozenset)
 
     def test_camp_information_set_dispatches_only(self):
-        assert STATIONS[Station.CAMP].information_set == frozenset({'dispatches'})
+        assert STATIONS[Station.CAMP].information_set == frozenset({'dispatch'})
+
+    def test_information_set_is_the_visibility_table(self):
+        """station_can_see reads information_set; pin the full matrix."""
+        expected = {
+            Station.CAMP:       {'dispatch'},
+            Station.HILL:       {'dispatch', 'landscape'},
+            Station.KNOT:       {'dispatch', 'landscape', 'sightlines', 'nearby_units'},
+            Station.FRONT_RANK: {'nearby_units'},
+        }
+        for station, sources in expected.items():
+            assert STATIONS[station].information_set == frozenset(sources)
+            for src in ('dispatch', 'landscape', 'sightlines', 'nearby_units', 'unknown'):
+                assert station_can_see(station, src) == (src in sources)
+
+    def test_observation_source(self):
+        assert observation_source(Station.CAMP) is None
+        assert observation_source(Station.HILL) == 'landscape'
+        assert observation_source(Station.KNOT) == 'sightlines'
+        assert observation_source(Station.FRONT_RANK) == 'nearby_units'
+        for station in Station:
+            src = observation_source(station)
+            assert src is None or station_can_see(station, src)
 
     def test_knot_information_set_is_superset_of_hill(self):
         hill = STATIONS[Station.HILL].information_set

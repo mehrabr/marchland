@@ -1,11 +1,13 @@
-"""MARCHLAND core: patron belief database.
+"""MARCHLAND core: belief database.
 
-The patron's belief state is updated only by rider dispatches — they do not
-witness the trace directly. Beliefs therefore diverge from ground truth
-whenever dispatches are absent, partial, or misleading.
+A BeliefDB holds what ONE observer believes: the patron, the commander or an
+officer. No observer witnesses the trace directly. The patron's beliefs are
+updated only by rider dispatches; a commander's also by what their station's
+body can see. Beliefs therefore diverge from ground truth whenever reports are
+absent, partial, or misleading.
 
-M4 extension: beliefs carry a source tag ('dispatch' | 'landscape' | 'sightlines'
-| 'nearby_units') so that beliefs_for_station() can filter to what the
+Beliefs carry a source tag ('dispatch' | 'landscape' | 'sightlines' |
+'nearby_units') so that beliefs_for_station() can filter to what the
 commander's body can actually see.
 
 Schema: {phase: {claim: (value, confidence, source)}}
@@ -13,17 +15,24 @@ Schema: {phase: {claim: (value, confidence, source)}}
   claim      — e.g. 'outcome', 'day', 'casualties', 'won'
   value      — the believed value
   confidence — float in [0, 1]; 1.0 = rider arrived fresh; lower = rumour/partial
-  source     — how this belief was acquired (see SOURCE_VISIBILITY in stations.py)
+  source     — how this belief was acquired (see StationSpec.information_set
+               in stations.py and SOURCE_DEFAULTS in quantity.py)
 """
 from typing import Any, Dict, Optional, Tuple
 
+from .quantity import observe_confidence
 from .stations import Station, station_can_see
 
 
 class BeliefDB:
-    """Patron's belief state; updated by rider dispatches or direct observation."""
+    """One observer's belief state; updated by rider dispatches or direct observation.
 
-    def __init__(self):
+    observer names whose beliefs these are ('patron', 'commander', an officer
+    id). It is a label only; no method branches on it.
+    """
+
+    def __init__(self, observer: str = 'patron'):
+        self.observer = observer
         # {phase: {claim: (value, confidence, source)}}
         self._beliefs: Dict[str, Dict[str, Tuple[Any, float, str]]] = {}
 
@@ -32,7 +41,7 @@ class BeliefDB:
 
     def receive_dispatch(self, phase: str, claims: Dict[str, Any],
                          confidence: float) -> None:
-        """Record a rider's dispatch into the patron's belief state.
+        """Record a rider's dispatch into this observer's belief state.
 
         confidence: 1.0 = fresh rider, clear account;
                     0.7 = second-hand or partial;
@@ -48,21 +57,14 @@ class BeliefDB:
                 source: str) -> None:
         """Record a direct observation (landscape, sightlines, or nearby_units).
 
-        Confidence is derived from the source type:
-          landscape   — 0.75  (broad positional view, no fine detail)
-          sightlines  — 0.85  (cohort-level, noise on numbers)
-          nearby_units — 0.95 (immediate vicinity, clear but narrow)
+        Confidence is derived from the source type (SOURCE_DEFAULTS in
+        quantity.py); a source with no entry there gets 0.60.
 
         Observations only overwrite an existing belief if they have equal or
         higher confidence, so a fresh rider's dispatch is not downgraded by a
         stale landscape scan.
         """
-        CONFIDENCE: Dict[str, float] = {
-            'landscape':    0.75,
-            'sightlines':   0.85,
-            'nearby_units': 0.95,
-        }
-        conf = CONFIDENCE.get(source, 0.60)
+        conf = observe_confidence(source)
         if phase not in self._beliefs:
             self._beliefs[phase] = {}
         for claim, value in claims.items():
@@ -74,7 +76,7 @@ class BeliefDB:
     # Read path: query beliefs
 
     def get(self, phase: str, claim: str) -> Optional[Tuple[Any, float]]:
-        """Return (value, confidence) or None if the patron has no belief."""
+        """Return (value, confidence) or None if the observer has no belief."""
         entry = self._beliefs.get(phase, {}).get(claim)
         if entry is None:
             return None
@@ -108,7 +110,7 @@ class BeliefDB:
     # Audit: compare beliefs against trace ground truth
 
     def audit(self, trace_summary: Dict[str, Any]) -> Dict[str, Dict]:
-        """Compare patron beliefs against trace ground truth.
+        """Compare this observer's beliefs against trace ground truth.
 
         trace_summary: {phase: {claim: actual_value}} — caller derives this
         from the composed trace (e.g. via _trace_to_summary).
