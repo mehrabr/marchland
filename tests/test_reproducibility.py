@@ -102,7 +102,10 @@ def test_seed0_determinism_two_runs():
 #   h = hashlib.sha256(json.dumps(result['trace'], sort_keys=True, default=str).encode()).hexdigest()
 #   print(h)
 #   "
-CHAIN_GOLDEN_HASH = "c65f2919dfeb062b3c592d13d96e88e288ad64fe4410f0423ac47f352d5667dc"
+# Re-blessed December 2026 (Python 3.12): the chain now carries one army through
+# all three phases (11,300 land; the garrison stays; the French are at Curry's
+# count), so every draw after the siege differs from the earlier hash.
+CHAIN_GOLDEN_HASH = "8e1b83208a74a9e60da8bca5326d970a9e3f179499d3cee7f2b2f6297e9fbd51"
 
 
 def test_chain_1415_seed0_golden_hash():

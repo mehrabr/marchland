@@ -1,6 +1,6 @@
 """Tutorial march scenario: escort from Calais to Ardres, autumn 1415.
 
-300 men on good roads with adequate supply. A manageable five-day march
+About 2,000 men on good roads with adequate supply. A manageable five-day march
 for teaching the march model — designed to arrive without drama.
 
 Class B receipts: wagon+porter transport, king's road quality
@@ -10,10 +10,14 @@ Class D receipts: competent officers, small camp
 from ..march import scenario
 
 
-def tutorial_escort_march():
-    """Small escort march: 300 men, 50 miles, ~5 days on the king's road."""
+def tutorial_escort_march(start=2000):
+    """Escort march: 50 miles, ~5 days on the king's road.
+
+    `start` is the escort's strength in men. The default is the 2,000 the
+    tutorial culture musters; the tutorial passes the dealt army's size.
+    """
     return scenario(
-        start=300,
+        start=start,
         distance=50,
         pace=10.0,            # B: road-limited escort pace (~10 miles/day)
         carriers={'wagon': 4, 'porter': 8},   # B: small supply train

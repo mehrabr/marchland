@@ -35,6 +35,7 @@ from core.missions import evaluate_mission, patron_believes_success
 from core.trace import Trace, compose_traces
 from core.march import run_march
 from core.lattice import Battle
+from core.army import army_men, with_strength
 from core.scenarios.sides import view_from
 from core.scenarios.tutorial_march import tutorial_escort_march
 from core.scenarios.tutorial_skirmish import tutorial_skirmish
@@ -153,7 +154,7 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     io.print()
     io.print("--- March: Calais to Ardres ---")
 
-    scn = _tutorial_march_scn()
+    scn = _tutorial_march_scn(start=army_men(state.commission.army_cohorts))
     if pace == 'push':
         scn = dict(scn, pace=scn['pace'] * 1.20,
                    fat0=min(1.0, scn['fat0'] + 0.05))
@@ -226,7 +227,15 @@ def _do_engagement(state: TutorialState, io: _IO) -> None:
         io.print("  Your men come up blown from the road — they will tire fast in contact.")
     io.print()
 
-    scn = _tutorial_skirmish_scn(fat0=min(0.60, fat0))
+    battle_fat0 = min(0.60, fat0)
+    scn = _tutorial_skirmish_scn(fat0=battle_fat0)
+    # The escort that fights is the dealt army, less what the road cost it.
+    men = (state.march_result['effective'] if state.march_result
+           else army_men(state.commission.army_cohorts))
+    escort = with_strength(state.commission.army_cohorts, men)
+    for c in escort:
+        c['fat0'] = battle_fat0
+    scn['cohorts'] = escort + [c for c in scn['cohorts'] if c['side'] != PLAYER_SIDE]
     tr = Trace(phase='battle', scenario='tutorial_skirmish', seed=state.seed)
     result = Battle(scn, state.seed, trace=tr).run()
     state.battle_result = result
@@ -253,7 +262,7 @@ def _do_engagement(state: TutorialState, io: _IO) -> None:
                  if fr_post > fr_pre else
                  f"most {foe_name} dead fell to the arrow-storm before the break")
         explain = [
-            f"the skirmish ran the BP-Lattice resolver: {own_name} (~2000 men, 200 agents) vs {foe_name} (~1500, 150 agents)",
+            f"the skirmish ran the BP-Lattice resolver: {own_name} ({s0.get('total', 0):,} men) vs {foe_name} ({s1.get('total', 0):,} men), one agent to ten men",
             "archers loosed volleys at the ADVANCE phase; melee opened at CONTACT",
             "the patrol broke when its rout appraisal cues exceeded their threshold",
             f"casualties split pre/post-break — here, {where}",
@@ -262,7 +271,7 @@ def _do_engagement(state: TutorialState, io: _IO) -> None:
         ]
     else:
         explain = [
-            f"the skirmish ran the BP-Lattice resolver: {own_name} (~2000 men, 200 agents) vs {foe_name} (~1500, 150 agents)",
+            f"the skirmish ran the BP-Lattice resolver: {own_name} ({s0.get('total', 0):,} men) vs {foe_name} ({s1.get('total', 0):,} men), one agent to ten men",
             f"march fatigue raised the {own_name} opening hazard (fat_amp=2.0)",
             "resting a day before the engagement lowers fat0 and the opening hazard",
             f"{own_name} dead {s0.get('dead', 0)}; {foe_name} dead {s1.get('dead', 0)}",

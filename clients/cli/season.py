@@ -35,6 +35,7 @@ Inject 'auto_commands' for non-interactive/test use.  In auto mode, dispatch
 latency is bypassed (instant_orders=True) so tests are not affected by time
 mechanics.
 """
+import copy
 import sys
 import importlib
 import numpy as np
@@ -52,7 +53,7 @@ from core.trace import Trace, compose_traces
 from core.siege import run_siege
 from core.march import run_march
 from core.lattice import Battle
-from core.chain import siege_to_march, march_to_battle
+from core.chain import siege_to_march, march_to_battle, siege_scenario_for
 from core.scenarios.sides import view_from
 from core.stations import Station, STATIONS, StationState, observation_source
 from clients.cli.inspect import (
@@ -60,7 +61,7 @@ from clients.cli.inspect import (
 )
 from core.scenarios.harfleur import harfleur
 from core.scenarios.marches import agincourt_march
-from core.scenarios.agincourt import agincourt
+from core.scenarios.agincourt import agincourt, FRENCH_SCALE_CURRY
 from clients.cli.table import render_table
 
 
@@ -94,6 +95,18 @@ class _MockIO(_IO):
 
 # ------------------------------------------------------------------
 # Pending order
+
+def _siege_scn(state: 'SeasonState') -> Dict:
+    """Harfleur besieged by the army this commission dealt."""
+    return siege_scenario_for(state.commission.army_cohorts, harfleur())
+
+
+def _battle_base() -> Dict:
+    """Agincourt with the French at Curry's count, as the 1415 chain plays it."""
+    scn = agincourt(french_scale=FRENCH_SCALE_CURRY)
+    scn['marching_side'] = PLAYER_SIDE
+    return scn
+
 
 # The commission's army is side 0 in every battle scenario the season plays.
 PLAYER_SIDE = 0
@@ -328,7 +341,7 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
         return   # already done
 
     tactic = state.siege_tactic or 'wait'
-    scn = harfleur()
+    scn = _siege_scn(state)
     if tactic == 'storm':
         scn = dict(scn, storm_threshold=0.15)
 
@@ -378,9 +391,10 @@ def _run_march_op(state: SeasonState, io: _IO) -> None:
     pace = state.march_pace or 'normal'
 
     if state.siege_result is not None:
-        march_scn = siege_to_march(state.siege_result, harfleur(), agincourt_march())
+        march_scn = siege_to_march(state.siege_result, _siege_scn(state), agincourt_march())
     else:
-        march_scn = agincourt_march()
+        # No siege was fought: the whole dealt army takes the road.
+        march_scn = dict(agincourt_march(), start=army_men(state.commission.army_cohorts))
 
     if pace == 'push':
         march_scn = dict(march_scn, pace=march_scn.get('pace', 15.5) * 1.20,
@@ -445,9 +459,14 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
         return
 
     if state.march_result is not None:
-        battle_scn = march_to_battle(state.march_result, agincourt(), rest_nights=1)
+        battle_scn = march_to_battle(state.march_result, _battle_base(), rest_nights=1,
+                                     army=state.commission.army_cohorts)
     else:
-        battle_scn = agincourt()
+        # No march was made: the dealt army deploys at full strength.
+        battle_scn = _battle_base()
+        own = copy.deepcopy(state.commission.army_cohorts)
+        battle_scn['cohorts'] = own + [c for c in battle_scn['cohorts']
+                                       if c.get('side') != PLAYER_SIDE]
     battle_scn['marching_side'] = PLAYER_SIDE
 
     tr = Trace(phase='battle', scenario='agincourt', seed=state.seed)

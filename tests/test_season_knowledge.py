@@ -195,13 +195,13 @@ def test_muster_summary_prints_men():
     commission = generate_commission(HARFLEUR, np.random.default_rng(0))
     out = muster_summary(commission)
     line = next(l for l in out.splitlines() if l.strip().startswith('Men-at-arms'))
-    assert line.split()[1] == str(100 * MEN_PER_AGENT)
+    assert line.split()[1] == str(230 * MEN_PER_AGENT)
 
 
 def test_commission_army_size_is_total_men_and_draws_are_unchanged():
     rng = np.random.default_rng(5)
     commission = generate_commission(HARFLEUR, rng)
-    assert commission.strings['army_size'] == 6000
+    assert commission.strings['army_size'] == 11300
 
     ref = np.random.default_rng(5)
     ref.integers(0, len(HARFLEUR['armies']))
@@ -213,4 +213,4 @@ def test_arrival_briefing_states_army_size_in_men():
     commission = generate_commission(HARFLEUR, np.random.default_rng(0))
     io = _MockIO([])
     season._arrival_scene(commission, HARFLEUR, io)
-    assert '6,000 effectives' in '\n'.join(io.lines)
+    assert '11,300 effectives' in '\n'.join(io.lines)

@@ -10,9 +10,7 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-# One lattice agent stands for about ten men. Cohort receipts carry 'n' in
-# agents; anything shown to the player as a count of men multiplies by this.
-MEN_PER_AGENT = 10
+from .army import MEN_PER_AGENT, army_men  # re-exported for clients and tests
 
 
 @dataclass
@@ -57,11 +55,6 @@ def generate_commission(culture: Dict, rng) -> Commission:
         strings=strings,
         culture=culture,
     )
-
-
-def army_men(cohorts: List[Dict]) -> int:
-    """Total men in a list of cohort receipts (agents x MEN_PER_AGENT)."""
-    return sum(c.get('n', 0) for c in cohorts if isinstance(c, dict)) * MEN_PER_AGENT
 
 
 def standing_for(favor: float, culture: Dict) -> Dict[str, Any]:

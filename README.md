@@ -25,7 +25,7 @@ git clone <repo>
 cd marchland
 pip install -e .
 
-# Tutorial mission: 300-man escort, 5-day march, one engagement (~20 min)
+# Tutorial mission: 2,000-man escort, 5-day march, one engagement (~20 min)
 python -m clients.cli tutorial
 
 # 1415 vertical slice: Harfleur → Agincourt across 12 seeds
@@ -109,7 +109,8 @@ After a battle or season, the chronicle generator produces a prose account — o
   lattice.py       BP-Lattice battle resolver (M7.0: convergent horn; M7.2: meaning hook)
   siege.py         siege clock (dual clocks, summons-and-terms)
   march.py         march model (column physics, entropy flows)
-  chain.py         chain protocol: siege → march → battle field mappings
+  army.py          the army as one force: cohort strengths in agents, men per agent, resizing
+  chain.py         chain protocol: one army through siege → march → battle
   trace.py         event log + death certificate system
   stations.py      command station definitions and latency model
   commission.py    commission generator

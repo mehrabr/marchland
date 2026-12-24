@@ -81,13 +81,17 @@ CULTURE = {
 
     # Army compositions: receipts the player reads at muster.
     # Each army is a possible dealt hand. No quality coefficients.
+    # The host as it lands before Harfleur: at least 2,300 men-at-arms and 9,000
+    # archers (Curry 2005 p.70; Mortimer 2009 p.324), at one agent per ten men.
+    # The same cohorts stand the siege, make the march and deploy at Agincourt,
+    # thinned by what each phase costs (core/army.py, core/chain.py).
     'armies': [
         {
             'name': "Retinue of Sir Thomas Erpingham",
             'cohorts': [
                 {
                     'label': 'Men-at-arms',
-                    'side': 0, 'n': 100,
+                    'side': 0, 'n': 230,
                     'x': (140, 150), 'y': (80, 180),
                     'hold': 1, 'err': 0.75, 'armor': 0.9,
                     'belief': 0.85, 'disc': 0.8, 'fat0': 0.05,
@@ -95,7 +99,7 @@ CULTURE = {
                 },
                 {
                     'label': 'Archers (south wedge)',
-                    'side': 0, 'n': 250,
+                    'side': 0, 'n': 450,
                     'x': (135, 155), 'y': (10, 80),
                     'hold': 1, 'ranged': 1, 'ammo': 12,
                     'err': 0.85, 'armor': 0.15, 'belief': 0.85,
@@ -104,7 +108,7 @@ CULTURE = {
                 },
                 {
                     'label': 'Archers (north wedge)',
-                    'side': 0, 'n': 250,
+                    'side': 0, 'n': 450,
                     'x': (135, 155), 'y': (180, 250),
                     'hold': 1, 'ranged': 1, 'ammo': 12,
                     'err': 0.85, 'armor': 0.15, 'belief': 0.85,
