@@ -58,7 +58,7 @@ def test_ux03_audit_does_not_use_unknown_label():
     io = _CaptureIO()
     _audit_phase(state, io)
 
-    audit_rows = [l for l in io.lines if 'siege.' in l]
+    audit_rows = [l for l in io.lines if 'Harfleur' in l]
     assert audit_rows, "Audit must produce siege rows when siege dispatch was sent"
     for row in audit_rows:
         assert '(unknown)' not in row, (
@@ -79,7 +79,7 @@ def test_ux03_unverifiable_claim_is_explained():
 
     # The label must convey design intent, not missing data
     audit_text = '\n'.join(io.lines)
-    assert 'not in trace' in audit_text.lower() or 'unverifiable' in audit_text.lower(), (
+    assert 'no record' in audit_text.lower(), (
         "Audit must use an explanatory label for claims with no trace analog"
     )
 
@@ -96,8 +96,7 @@ def test_ux03_audit_footer_present_when_unverifiable():
     _audit_phase(state, io)
 
     full_text = '\n'.join(io.lines)
-    assert 'patron accepts as reported' in full_text.lower() or \
-           'no trace analog' in full_text.lower(), (
+    assert 'your patron takes your word' in full_text.lower(), (
         "Audit must include a footer explaining why some claims have no actual value"
     )
 
@@ -128,10 +127,11 @@ def test_ux03_verifiable_claim_still_shows_actual():
     _audit_phase(state, io)
 
     outcome_row = next(
-        (l for l in io.lines if 'siege.outcome' in l), None
+        (l for l in io.lines if 'how the siege ended' in l), None
     )
-    assert outcome_row is not None, "siege.outcome must appear in audit"
-    assert '(not in trace' not in outcome_row.lower(), (
+    assert outcome_row is not None, "the siege outcome must appear in audit"
+    assert 'siege.outcome' not in outcome_row and 'NEGOTIATED' not in outcome_row
+    assert '(no record' not in outcome_row.lower(), (
         "A verifiable claim (outcome) must show its actual value, not '(not in trace summary)'"
     )
 
@@ -160,7 +160,7 @@ def test_ux03_no_footer_when_all_claims_verifiable():
 
     full_text = '\n'.join(io.lines)
     # If all claims are verifiable, the † footer should not appear
-    assert '† claim has no trace analog' not in full_text, (
+    assert '† no record exists' not in full_text, (
         "Footer must not appear when all dispatched claims have trace analogs"
     )
 

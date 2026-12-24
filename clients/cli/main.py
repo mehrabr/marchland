@@ -90,6 +90,14 @@ def _print_outcome_table(results, seeds):
     print()
 
 
+def _play(run, **kw):
+    """Run an interactive game; leave quietly if the input ends or is interrupted."""
+    try:
+        run(**kw)
+    except (EOFError, KeyboardInterrupt):
+        print("\n  (Input ended — you leave the field. Nothing was saved.)")
+
+
 def main():
     ap = argparse.ArgumentParser(description="MARCHLAND CLI")
     ap.add_argument("command", nargs="?", default="1415",
@@ -105,13 +113,20 @@ def main():
     args = ap.parse_args()
 
     if args.command == "1415":
+        if args.seeds < 1:
+            ap.error("--seeds must be at least 1")
         run_1415(seeds=args.seeds, out_dir=args.out_dir)
     elif args.command == "season":
-        from clients.cli.season import run_season
-        run_season(culture_name=args.culture, seed=args.seed)
+        from clients.cli.season import run_season, playable_cultures
+        cultures = playable_cultures()
+        if args.culture not in cultures:
+            ap.error(f"the season cannot be played with culture '{args.culture}'. "
+                     f"Playable: {', '.join(cultures)}. "
+                     "(The escort culture is played with the 'tutorial' command.)")
+        _play(run_season, culture_name=args.culture, seed=args.seed)
     elif args.command == "tutorial":
         from clients.cli.tutorial import run_tutorial
-        run_tutorial(seed=args.seed)
+        _play(run_tutorial, seed=args.seed)
     else:
         print(f"Unknown command '{args.command}'. Use 'tutorial', '1415', or 'season'.",
               file=sys.stderr)

@@ -116,20 +116,61 @@ def render_table(
 
     # -- Station properties --
     io.print()
-    io.print(f"  Station lottery: {spec.lottery_per_day:.1%}/day   "
-             f"Order latency: {spec.latency_days}d   "
-             f"Injuries this season: {station_state.lottery_injuries}")
+    io.print(f"  Risk to your person: {spec.lottery_per_day:.1%} a day   "
+             f"Orders take: {spec.latency_days} day(s)   "
+             f"Wounds this season: {station_state.lottery_injuries}")
     io.print("╚══════════════════════════════════════════════════════╝")
     io.print()
 
 
+# What each claim is called, and how its value reads, when shown to the player.
+_CLAIM_LABELS = {
+    ('siege', 'outcome'):     'Harfleur — how the siege ended',
+    ('siege', 'day'):         'Harfleur — days before the walls',
+    ('siege', 'casualties'):  'Harfleur — our dead',
+    ('march', 'arrived'):     'The march — reached Agincourt',
+    ('march', 'day'):         'The march — days on the road',
+    ('march', 'fatigue'):     'The march — weariness on arrival',
+    ('march', 'casualties'):  'The march — our dead',
+    ('battle', 'won'):        'Agincourt — the day',
+    ('battle', 'withdrew'):   'Agincourt — turned aside without battle',
+    ('battle', 'casualties'): 'Agincourt — our dead',
+    ('battle', 'enemy_dead'): 'Agincourt — their dead',
+}
+
+_SIEGE_OUTCOMES = {
+    'NEGOTIATED':       'rendered on terms',
+    'STORMED_sack':     'taken by storm',
+    'RELIEVED':         'relieved',
+    'ABANDONED_supply': 'raised for want of supply',
+    'ONGOING':          'still holding out',
+}
+
+
+def claim_label(phase: str, claim: str) -> str:
+    """Player-facing name for a belief claim."""
+    return _CLAIM_LABELS.get((phase, claim), f"{phase} — {claim.replace('_', ' ')}")
+
+
+def claim_value(phase: str, claim: str, value: Any) -> str:
+    """Player-facing reading of a belief claim's value."""
+    if value is None:
+        return 'unknown'
+    if (phase, claim) == ('siege', 'outcome'):
+        return _SIEGE_OUTCOMES.get(value, str(value).replace('_', ' ').lower())
+    if (phase, claim) == ('battle', 'won'):
+        return 'ours' if value else 'not ours'
+    if (phase, claim) == ('march', 'fatigue') and isinstance(value, float):
+        return f"{value:.0%}"
+    if isinstance(value, bool):
+        return 'yes' if value else 'no'
+    if isinstance(value, int):
+        return f"{value:,}"
+    return str(value)
+
+
 def _print_known(visible: Dict[str, Dict], io: Any) -> None:
     """Print each known phase's claims with glyphs."""
-    PHASE_LABELS = {
-        'siege':  'Harfleur siege',
-        'march':  'March to Agincourt',
-        'battle': 'Battle of Agincourt',
-    }
     if not visible:
         io.print("    (nothing known yet)")
         return
@@ -138,12 +179,12 @@ def _print_known(visible: Dict[str, Dict], io: Any) -> None:
         claims = visible.get(phase)
         if not claims:
             continue
-        label = PHASE_LABELS.get(phase, phase)
         # Render each claim on its own line with the glyph
         for claim, (value, conf) in claims.items():
             glyph = _confidence_glyph(conf)
             glabel = _glyph_label(glyph)
-            io.print(f"    {glyph} {label} — {claim}: {value}  [{glabel}, {conf:.0%}]")
+            io.print(f"    {glyph} {claim_label(phase, claim)}: "
+                     f"{claim_value(phase, claim, value)}  [{glabel}, {conf:.0%}]")
 
 
 # ------------------------------------------------------------------

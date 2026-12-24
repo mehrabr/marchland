@@ -36,8 +36,8 @@ class StationSpec:
 STATIONS: Dict[Station, StationSpec] = {
     Station.CAMP: StationSpec(
         label='Camp',
-        description='Pavilion command. Dispatches only; full lever set; no lottery.',
-        information_set=frozenset({'dispatch'}),
+        description='Your pavilion, behind the army. You learn of the field only by report, and you are safe.',
+        information_set=frozenset({'dispatch', 'subordinate_report'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley'}),
         anchor_radius_km=0.0,
         lottery_per_day=0.000,
@@ -46,8 +46,8 @@ STATIONS: Dict[Station, StationSpec] = {
     ),
     Station.HILL: StationSpec(
         label='Hill',
-        description='Vantage point. Landscape view; low lottery.',
-        information_set=frozenset({'dispatch', 'landscape'}),
+        description='A vantage over the country. You see the lie of the land; there is a little danger.',
+        information_set=frozenset({'dispatch', 'landscape', 'subordinate_report'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley'}),
         anchor_radius_km=0.5,
         lottery_per_day=0.002,
@@ -57,8 +57,9 @@ STATIONS: Dict[Station, StationSpec] = {
     ),
     Station.KNOT: StationSpec(
         label='Command Knot',
-        description='Mounted among the horse. Sightlines with noise; direct command; moderate lottery.',
-        information_set=frozenset({'dispatch', 'landscape', 'sightlines', 'nearby_units'}),
+        description='Mounted with your household, close behind the line. You see the field and your orders go at once; there is real danger.',
+        information_set=frozenset({'dispatch', 'landscape', 'sightlines', 'nearby_units',
+                                   'subordinate_report'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley',
                              'reinforce', 'redirect'}),
         anchor_radius_km=1.5,
@@ -69,8 +70,8 @@ STATIONS: Dict[Station, StationSpec] = {
     ),
     Station.FRONT_RANK: StationSpec(
         label='Front Rank',
-        description='Fighting with the men. Immediate vicinity only; limited levers; high lottery.',
-        information_set=frozenset({'nearby_units'}),
+        description='In the line with the men. You see only what is about you and can send no orders; the danger is grave.',
+        information_set=frozenset({'nearby_units', 'subordinate_report'}),
         lever_set=frozenset({'melee', 'rally', 'hold'}),
         anchor_radius_km=3.0,
         lottery_per_day=0.050,

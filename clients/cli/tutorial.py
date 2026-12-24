@@ -421,10 +421,7 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
 
     # The reckoning behind his regard: inline if the ledger is open, else a pointer.
     io.print()
-    if state.inspector.ledger:
-        state.inspector.render_favor(io)
-    else:
-        io.print("  (type 'inspect favor' to see the reckoning behind his regard)")
+    state.inspector.render_favor(io, closing=True)
 
     io.print()
     io.print("  Tutorial complete.")
@@ -519,8 +516,13 @@ def _operations_phase(state: TutorialState, io: _IO) -> None:
                 io.print("  normal   A steady ten miles to the day; men in fighting order.")
                 io.print("  push     Faster, but they come blown to any fight that follows.")
                 io.print("  rest     A rest every third day; fresher men, a longer road.")
-                raw_pace = io.input("  Pace [normal/push/rest]: ").strip().lower()
-                pace = raw_pace if raw_pace in ('normal', 'push', 'rest') else 'normal'
+                while True:
+                    raw_pace = io.input("  Pace [normal/push/rest]: ").strip().lower()
+                    if raw_pace in ('', 'normal', 'push', 'rest'):
+                        pace = raw_pace or 'normal'
+                        break
+                    io.print("  (Not recognised — choose normal, push or rest. "
+                             "Enter alone takes 'normal'.)")
             _do_march(state, io, pace)
             if state.march_result and state.march_result['arrived']:
                 patrol_encountered = True

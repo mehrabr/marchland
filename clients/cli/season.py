@@ -62,7 +62,7 @@ from clients.cli.inspect import (
 from core.scenarios.harfleur import harfleur
 from core.scenarios.marches import agincourt_march
 from core.scenarios.agincourt import agincourt, FRENCH_SCALE_CURRY
-from clients.cli.table import render_table
+from clients.cli.table import render_table, claim_label, claim_value
 
 
 # ------------------------------------------------------------------
@@ -96,6 +96,18 @@ class _MockIO(_IO):
 # ------------------------------------------------------------------
 # Pending order
 
+def _choose(io: '_IO', prompt: str, options: tuple, default: str) -> str:
+    """Ask until the answer is one of `options`; an empty answer takes `default`."""
+    while True:
+        answer = io.input(prompt).strip().lower()
+        if not answer:
+            return default
+        if answer in options:
+            return answer
+        io.print(f"  (Not recognised — choose one of: {', '.join(options)}. "
+                 f"Enter alone takes '{default}'.)")
+
+
 def _siege_scn(state: 'SeasonState') -> Dict:
     """Harfleur besieged by the army this commission dealt."""
     return siege_scenario_for(state.commission.army_cohorts, harfleur())
@@ -106,6 +118,22 @@ def _battle_base() -> Dict:
     scn = agincourt(french_scale=FRENCH_SCALE_CURRY)
     scn['marching_side'] = PLAYER_SIDE
     return scn
+
+
+def playable_cultures() -> List[str]:
+    """Cultures the season can play: those whose commission is the Harfleur siege.
+
+    The season's operations are the siege of Harfleur, the march and Agincourt,
+    so a culture that deals another mission cannot be played here.
+    """
+    import pkgutil
+    import core.cultures as pkg
+    names = []
+    for mod in pkgutil.iter_modules(pkg.__path__):
+        culture = importlib.import_module(f"core.cultures.{mod.name}").CULTURE
+        if culture.get('missions_pool') == ['siege']:
+            names.append(mod.name)
+    return sorted(names)
 
 
 # The commission's army is side 0 in every battle scenario the season plays.
@@ -229,14 +257,13 @@ class SeasonState:
 
     def _flush_matured_orders(self, io: '_IO') -> None:
         """Execute any pending orders whose ETA has arrived."""
-        still_pending = []
-        for po in self.pending_orders:
-            if self.day >= po.eta_day:
-                io.print(f"  [Order delivered] {po.label}")
-                self._dispatch_command(po.command, io)
-            else:
-                still_pending.append(po)
-        self.pending_orders = still_pending
+        matured = [po for po in self.pending_orders if self.day >= po.eta_day]
+        # Drop them from the queue first, so the Table an operation prints
+        # does not still show its own order as in transit.
+        self.pending_orders = [po for po in self.pending_orders if self.day < po.eta_day]
+        for po in matured:
+            io.print(f"  [Order delivered] {po.label}")
+            self._dispatch_command(po.command, io)
 
     def _dispatch_command(self, cmd: str, io: '_IO') -> None:
         """Run a deferred command that has just been delivered."""
@@ -312,9 +339,10 @@ def _ask_dispatch(state: SeasonState, phase: str, io: _IO,
     goes into patron_beliefs.
     """
     state.commander_beliefs.receive_dispatch(phase, full_claims,
-                                             _FIELD_REPORT_CONFIDENCE)
+                                             _FIELD_REPORT_CONFIDENCE,
+                                             source='subordinate_report')
     io.print(_DISPATCH_EXPLANATION)
-    choice = io.input(_DISPATCH_PROMPT).strip().lower()
+    choice = _choose(io, _DISPATCH_PROMPT, ('accurate', 'partial', 'none'), 'accurate')
     if choice == 'none':
         io.print("  (No dispatch sent — patron learns nothing of this phase.)")
         return
@@ -324,7 +352,6 @@ def _ask_dispatch(state: SeasonState, phase: str, io: _IO,
         }
         conf = 0.70
     else:
-        # accurate or any unrecognised input defaults to accurate
         claims = full_claims
         conf = 0.90
 
@@ -340,21 +367,32 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
     if state.siege_result is not None:
         return   # already done
 
+    left = _days_left(state)
+    if left <= 0:
+        io.print("  The order comes as the season closes; no siege can be laid now.")
+        return
+
     tactic = state.siege_tactic or 'wait'
     scn = _siege_scn(state)
     if tactic == 'storm':
         scn = dict(scn, storm_threshold=0.15)
+    # The siege cannot outlast the season: its own clock stops at the deadline.
+    scn = dict(scn, max_days=min(scn.get('max_days', 80), left))
 
     tr = Trace(phase='siege', scenario='harfleur', seed=state.seed)
     result = run_siege(scn, state.seed, trace=tr)
     state.siege_result = result
     state.trace_phases.append(tr)
     days = _phase_days(result)
+    _risk_days(state, io, days)
     state.elapsed(days)
 
     vocab = state.commission.culture['doctrine_vocab']['victory_terms']
     outcome_label = vocab.get(result['outcome'], result['outcome'])
-    io.print(f"  Harfleur {outcome_label} on day {days}.")
+    if result['outcome'] == 'ONGOING':
+        io.print(f"  After {days} days before the walls, Harfleur still holds out.")
+    else:
+        io.print(f"  Harfleur {outcome_label} after {days} days.")
     # The cost, spoken in the world; the figures go behind 'explain'/'ledger'.
     if result['unfit_frac'] >= 0.25:
         io.print("  The siege came dear without a blow struck: the camp sickness")
@@ -404,11 +442,19 @@ def _run_march_op(state: SeasonState, io: _IO) -> None:
                          rest_every=max(1, march_scn.get('rest_every', 0) or 4),
                          fat0=max(0.0, march_scn.get('fat0', 0.20) - 0.05))
 
+    left = _days_left(state)
+    if left <= 0:
+        io.print("  The order comes as the season closes; the host cannot take the road now.")
+        return
+    # The march cannot outlast the season: its own clock stops at the deadline.
+    march_scn = dict(march_scn, max_days=min(march_scn.get('max_days', 60), left))
+
     tr = Trace(phase='march', scenario='agincourt_march', seed=state.seed)
     result = run_march(march_scn, state.seed, trace=tr)
     state.march_result = result
     state.trace_phases.append(tr)
     days = _phase_days(result)
+    _risk_days(state, io, days)
     state.elapsed(days)
 
     if result['arrived']:
@@ -448,13 +494,17 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     if state.battle_result is not None:
         return
 
+    if _days_left(state) <= 0:
+        io.print("  The order comes as the season closes; no battle can be offered now.")
+        return
+
     choice = state.battle_choice or 'engage'
     if choice == 'withdraw':
         io.print("  The army turns aside; no battle is joined.")
         state.battle_result = {'win': -1, 'withdrew': True, 's': [{}, {}]}
         _ask_dispatch(state, 'battle', io,
-                      full_claims={'won': False, 'withdrew': True},
-                      partial_claims={'won': False})
+                      full_claims={'withdrew': True},
+                      partial_claims={'withdrew': True})
         render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
         return
 
@@ -473,6 +523,7 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     result = Battle(battle_scn, state.seed, trace=tr).run()
     state.battle_result = result
     state.trace_phases.append(tr)
+    state.elapsed(1)   # the battle is a day's work
 
     v = view_from(result, PLAYER_SIDE)
     if v['won']:
@@ -510,6 +561,47 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
 # ------------------------------------------------------------------
 # Operations: player-facing command handlers (with prompts)
 
+def _risk_days(state: SeasonState, io: _IO, days: int) -> None:
+    """Each day spent at a station carries its danger to the commander's person."""
+    rate = state.station_state.spec.lottery_per_day
+    if rate <= 0 or days <= 0:
+        return
+    rng = np.random.default_rng([state.seed, state.day, 7])
+    if (rng.random(days) < rate).any():
+        state.station_state.lottery_injuries += 1
+        state.patron_favor = max(0.0, state.patron_favor - 0.05)
+        io.print(f"  ! You are struck at the {state.station_state.spec.label.lower()} — "
+                 "a wound, and word of it will reach your patron.")
+        io.print(f"    (Wounds this season: {state.station_state.lottery_injuries})")
+
+
+def _days_left(state: SeasonState) -> int:
+    return state.commission.strings['deadline_days'] - state.day
+
+
+def _in_transit(state: SeasonState, command: str) -> bool:
+    return any(po.command == command for po in state.pending_orders)
+
+
+def _can_order(state: SeasonState, io: _IO, command: str) -> bool:
+    """An order can only be sent from a station whose levers include it."""
+    spec = state.station_state.spec
+    if command in spec.lever_set:
+        _mark_first_order_given(state)
+        return True
+    io.print(f"  From the {spec.label.lower()} you fight with the men about you; "
+             "you cannot direct the army from here.")
+    io.print("  Ride to the knot, the hill or the camp to send that order ('move knot').")
+    return False
+
+
+def _mark_first_order_given(state: SeasonState) -> None:
+    """The sergeant stops waiting for a first order once one is given."""
+    for ev in state.decision_events:
+        if ev.event_type == 'officer_requests_orders':
+            ev.shown = True
+
+
 def _op_siege(state: SeasonState, io: _IO) -> None:
     """Handle the 'siege' command."""
     if state.siege_result is not None:
@@ -518,15 +610,17 @@ def _op_siege(state: SeasonState, io: _IO) -> None:
     if any(po.command == 'siege' for po in state.pending_orders):
         io.print("  (Siege order already dispatched — rider en route.)")
         return
+    if not _can_order(state, io, 'siege'):
+        return
+    if state.march_result is not None or _in_transit(state, 'march'):
+        io.print("  The host has left Harfleur behind; it cannot besiege the town now.")
+        return
 
     io.print()
     io.print("--- Siege of Harfleur ---")
 
-    tactic = io.input(
-        "Wait for terms or press for storm? [wait/storm]: "
-    ).strip().lower()
-    if tactic not in ('wait', 'storm'):
-        tactic = 'wait'
+    tactic = _choose(io, "Wait for terms or press for storm? [wait/storm]: ",
+                     ('wait', 'storm'), 'wait')
     state.siege_tactic = tactic
 
     def _do_siege():
@@ -548,15 +642,18 @@ def _op_march(state: SeasonState, io: _IO) -> None:
     if any(po.command == 'march' for po in state.pending_orders):
         io.print("  (March order already dispatched — rider en route.)")
         return
+    if not _can_order(state, io, 'march'):
+        return
+    if _in_transit(state, 'siege'):
+        io.print("  Your order to besiege Harfleur is still on the road. Let it be "
+                 "carried out, and see how the siege ends, before you order the march.")
+        return
 
     io.print()
     io.print("--- March to Agincourt ---")
 
-    pace = io.input(
-        "Set march pace [normal/push/rest]: "
-    ).strip().lower()
-    if pace not in ('normal', 'push', 'rest'):
-        pace = 'normal'
+    pace = _choose(io, "Set march pace [normal/push/rest]: ",
+                   ('normal', 'push', 'rest'), 'normal')
     state.march_pace = pace
 
     def _do_march():
@@ -578,15 +675,21 @@ def _op_battle(state: SeasonState, io: _IO) -> None:
     if any(po.command == 'battle' for po in state.pending_orders):
         io.print("  (Battle order already dispatched — rider en route.)")
         return
+    if not _can_order(state, io, 'battle'):
+        return
+    if state.march_result is None:
+        io.print("  The French are at Agincourt and the host is not. "
+                 "It must march there before it can give battle.")
+        return
+    if not state.march_result['arrived']:
+        io.print("  The march broke down short of Agincourt; there is no enemy before you to fight.")
+        return
 
     io.print()
     io.print("--- Battle of Agincourt ---")
 
-    choice = io.input(
-        "Engage the French array or withdraw? [engage/withdraw]: "
-    ).strip().lower()
-    if choice not in ('engage', 'withdraw'):
-        choice = 'engage'
+    choice = _choose(io, "Engage the French array or withdraw? [engage/withdraw]: ",
+                     ('engage', 'withdraw'), 'engage')
     state.battle_choice = choice
 
     def _do_battle():
@@ -631,8 +734,8 @@ def _op_station(state: SeasonState, io: _IO, dest_name: str) -> None:
              f"({event['cost_days']} day(s) travel).")
 
     if event['hit']:
-        io.print(f"  ! Leader-risk lottery fired en route — commander takes a wound.")
-        io.print(f"    (Injuries this season: {state.station_state.lottery_injuries})")
+        io.print("  ! You are struck on the way — a wound, and word of it will reach your patron.")
+        io.print(f"    (Wounds this season: {state.station_state.lottery_injuries})")
         state.patron_favor = max(0.0, state.patron_favor - 0.05)
 
     io.print(f"  Now at {spec.label}: {spec.description}")
@@ -642,15 +745,34 @@ def _op_station(state: SeasonState, io: _IO, dest_name: str) -> None:
 def _op_wait(state: SeasonState, io: _IO, days_str: str) -> None:
     """Handle the 'wait [N]' command — advance N days and flush matured orders."""
     try:
-        days = max(1, int(days_str)) if days_str.strip() else 1
+        days = int(days_str) if days_str.strip() else 1
     except ValueError:
-        days = 1
+        days = 0
+    if days < 1:
+        io.print(f"  '{days_str}' is not a number of days. Try 'wait' or 'wait 5'.")
+        return
+    left = state.commission.strings['deadline_days'] - state.day
+    if days > left:
+        io.print(f"  Only {left} day(s) remain before the season closes; waiting those.")
+        days = max(1, left)
 
     io.print(f"  Waiting {days} day(s)...")
+    _risk_days(state, io, days)
     state.elapsed(days)
     state.station_state.days_at_station += days
     state._flush_matured_orders(io)
     render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
+
+
+# Decision-point event types, spoken in the world.
+_EVENT_PROSE = {
+    'officer_requests_orders': 'Your officers wait on you',
+    'contact_report':          'A report from the field',
+    'order_outcome_lands':     'Word of your order',
+    'deadline_approaching':    'The season is running out',
+    'sentiment_threshold':     'Talk in the camp',
+    'dawn_before_battle':      'Dawn before battle',
+}
 
 
 def _op_hold(state: SeasonState, io: _IO) -> None:
@@ -670,6 +792,7 @@ def _op_hold(state: SeasonState, io: _IO) -> None:
         days_to_advance = 1
         io.print(f"  Holding at {STATIONS[state.station].label} — advancing 1 day...")
 
+    _risk_days(state, io, days_to_advance)
     state.elapsed(days_to_advance)
     state.station_state.days_at_station += days_to_advance
     state._flush_matured_orders(io)
@@ -678,7 +801,7 @@ def _op_hold(state: SeasonState, io: _IO) -> None:
     for ev in state.decision_events:
         if ev.shown:
             continue
-        io.print(f"  [Decision point — {ev.event_type}] {ev.description}")
+        io.print(f"  [{_EVENT_PROSE.get(ev.event_type, 'Word reaches you')}] {ev.description}")
         ev.shown = True
 
     render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
@@ -704,9 +827,8 @@ Available commands:
   siege          — besiege Harfleur (decision: wait for terms or storm?)
   march          — march to Agincourt (decision: normal / push / rest?)
   battle         — engage the French army (decision: engage or withdraw?)
-  hold           — M7.A: advance to next decision-point event at current station
-  move <dest>    — M7.A: ride to a new station (CAMP/HILL/KNOT/FRONT_RANK)
-  station <dest> — same as move; legacy command
+  hold           — stay where you are until your next order is delivered (or one day)
+  move <dest>    — ride to a new station (camp / hill / knot / front_rank); takes days
   wait [N]       — advance N days (default 1); delivers queued orders
   table          — show the campaign Table
   status         — show elapsed days and operation results
@@ -716,9 +838,9 @@ Available commands:
   done           — conclude operations and proceed to audit
   help [topic]   — list topics (no arg) or explain one
 
-M7.A note: issuing an order (siege/march/battle) and advancing time (hold/move/wait)
-are separate acts. An order goes into the in-flight queue immediately; time only
-advances when you choose hold, move, or wait.
+Giving an order and letting time pass are separate acts. An order leaves with a
+rider at once; time only moves when you hold, move or wait. The siege comes
+first, then the march, then the battle: each needs the one before it settled.
 """
 
 
@@ -726,13 +848,20 @@ def _print_status(state: SeasonState, io: _IO) -> None:
     io.print(f"  Season day: {state.day} / {state.commission.strings['deadline_days']}")
     io.print(f"  Station: {STATIONS[state.station].label}")
     if state.siege_result:
-        io.print(f"  Siege:  {state.siege_result['outcome']} day {_phase_days(state.siege_result)}")
+        terms = state.commission.culture['doctrine_vocab']['victory_terms']
+        outcome = state.siege_result['outcome']
+        io.print(f"  Siege:  Harfleur {terms.get(outcome, outcome.replace('_', ' ').lower())} "
+                 f"after {_phase_days(state.siege_result)} days")
     if state.march_result:
-        io.print(f"  March:  {'arrived' if state.march_result['arrived'] else 'failed'} "
-                 f"day {_phase_days(state.march_result)}")
+        io.print(f"  March:  {'reached Agincourt' if state.march_result['arrived'] else 'broke down on the road'} "
+                 f"after {_phase_days(state.march_result)} days")
     if state.battle_result:
         v = view_from(state.battle_result, PLAYER_SIDE)
-        io.print(f"  Battle: {v['own_name'] if v['won'] else v['enemy_name'] if v['lost'] else 'withdrew'}")
+        if state.battle_result.get('withdrew'):
+            io.print("  Battle: you turned aside; none was fought")
+        else:
+            io.print("  Battle: " + ('the day was yours' if v['won'] else
+                                     'the day was lost' if v['lost'] else 'broken off undecided'))
     if state.pending_orders:
         io.print(f"  Pending: {len(state.pending_orders)} order(s) in transit")
 
@@ -853,15 +982,17 @@ def _audit_phase(state: SeasonState, io: _IO) -> None:
 
     findings = state.patron_beliefs.audit(ts)
     if findings:
-        io.print(f"  {'Claim':<25} {'Believed':<18} {'Actual':<18} {'Match'}")
-        io.print("  " + "-" * 70)
+        io.print(f"  {'What he was told':<42} {'He believes':<20} {'What happened':<20}")
+        io.print("  " + "-" * 92)
         for key, f in findings.items():
-            b = str(f['believed'])
-            a = str(f['actual']) if f['actual'] is not None else '(not in trace summary)'
+            phase, claim = key.split('.', 1)
+            b = claim_value(phase, claim, f['believed'])
+            a = (claim_value(phase, claim, f['actual']) if f['actual'] is not None
+                 else '(no record) †')
             m = _match_glyph(f['match'])
-            io.print(f"  {key:<25} {b:<18} {a:<18} {m}")
+            io.print(f"  {claim_label(phase, claim):<42} {b:<20} {a:<20} {m}")
         if any(f['actual'] is None for f in findings.values()):
-            io.print("  † claim has no trace analog — patron accepts as reported")
+            io.print("  † no record exists to check this against — your patron takes your word")
     else:
         io.print("  No dispatches received — patron has no account of operations.")
     io.print()
@@ -874,7 +1005,7 @@ def _audit_phase(state: SeasonState, io: _IO) -> None:
         io.print(f"  Patron believes: {obj_label} — not achieved.")
 
     if mission_actual != mission_believed:
-        io.print("  (The trace tells a different story — patron does not know.)")
+        io.print("  (What happened was otherwise — your patron does not know it.)")
 
     qp = state.quarter_policy
     qc = state.commission.culture['quarter_customs'].get(qp, {})
@@ -930,11 +1061,9 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
     io.print()
     io.print(f"  The season is closed. In {patron}'s regard "
              f"{standing['prose']}.")
-    if state.inspector.ledger:
-        io.print()
-        state.inspector.render_favor(io)
-    else:
-        io.print("  (type 'inspect favor' to see the reckoning behind his regard)")
+    # The season is over and no prompt follows, so the reckoning is shown here.
+    io.print()
+    state.inspector.render_favor(io, closing=True)
 
 
 def _print_court_scene(state: SeasonState, io: _IO,
@@ -982,6 +1111,9 @@ def _print_ransoms(state: SeasonState, io: _IO, career: Dict) -> None:
         return
     v = view_from(state.battle_result, PLAYER_SIDE)
     if not v['won']:
+        return
+    # The court can only reckon ransoms for a victory it has heard of.
+    if not state.patron_beliefs.believed('battle', 'won', False):
         return
     # The battle result counts the men captured on each side.
     prisoners = v['enemy'].get('cap', 0)

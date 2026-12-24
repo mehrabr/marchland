@@ -181,7 +181,10 @@ class TestHoldCommand:
         mock_io = _MockIO([])
         _op_hold(state, mock_io)
         joined = '\n'.join(mock_io.lines)
-        assert 'contact_report' in joined
+        assert 'Enemy sighted.' in joined
+        # the event's internal type is spoken in the world, never printed raw
+        assert 'A report from the field' in joined
+        assert 'contact_report' not in joined
 
 
 # ---------------------------------------------------------------------------
