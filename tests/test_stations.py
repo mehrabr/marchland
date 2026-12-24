@@ -618,7 +618,7 @@ class TestSeasonDispatchLatency:
 
 class TestSeasonObservationFromStation:
     def test_hill_station_populates_belief_db_with_landscape(self):
-        """At HILL, completing siege records a landscape observation in belief_db."""
+        """At HILL, completing siege records what the commander saw (not the patron)."""
         cmds = [
             'liberal',
             'station', 'hill',   # 'station' reads 'hill' as destination
@@ -632,7 +632,7 @@ class TestSeasonObservationFromStation:
         ]
         state = run_season('harfleur_1415', seed=0, auto_commands=cmds)
         # At HILL, landscape observation should have been recorded for siege
-        visible = state.belief_db.beliefs_for_station(Station.HILL)
+        visible = state.commander_beliefs.beliefs_for_station(Station.HILL)
         assert 'siege' in visible, "HILL station must record landscape obs for siege"
 
     def test_camp_no_dispatch_leaves_belief_empty(self):

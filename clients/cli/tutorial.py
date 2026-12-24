@@ -27,9 +27,11 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from core.commission import Commission, generate_commission, apply_quarter_policy
+from core.commission import (
+    Commission, generate_commission, apply_quarter_policy, standing_for,
+)
 from core.belief_db import BeliefDB, trace_to_summary
-from core.missions import MISSIONS, evaluate_mission, patron_believes_success
+from core.missions import evaluate_mission, patron_believes_success
 from core.trace import Trace, compose_traces
 from core.march import run_march
 from core.lattice import Battle
@@ -141,6 +143,11 @@ class TutorialState:
     done: bool = False
 
 
+def _phase_days(result: Dict) -> int:
+    """Days an operation took: march results say 'days', siege results 'day'."""
+    return result['day'] if 'day' in result else result['days']
+
+
 # ------------------------------------------------------------------
 # Annotated muster
 
@@ -205,7 +212,8 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     result = run_march(scn, state.seed, trace=tr)
     state.march_result = result
     state.trace_phases.append(tr)
-    state.day += result['days']
+    days = _phase_days(result)
+    state.day += days
 
     # Narration — what a captain would report, no figures on the wall.
     if result['arrived']:
@@ -221,7 +229,7 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     # The figures live behind the door (explain / ledger), not in the narration.
     explain = [
         f"arrived={result['arrived']}: miles covered reached the goal before the deadline of {scn.get('max_days', 12)} days",
-        f"march took {result['days']} days; {result['effective']:,} effectives came through",
+        f"march took {days} days; {result['effective']:,} effectives came through",
         f"fatigue on arrival {result['fatigue']:.0%}; fatigue amplifies the opening hazard of any battle (fat_amp=2.0)",
         f"supply remaining {result['stock_days']:.1f} days; rest days pause consumption, a hard pace raises fat0",
     ]
@@ -238,7 +246,7 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     # Dispatch sent automatically in tutorial — patron always hears
     full_claims = {
         'arrived': result['arrived'],
-        'day': result['days'],
+        'day': days,
         'fatigue': round(result['fatigue'], 2),
     }
     state.belief_db.receive_dispatch('march', full_claims, confidence=0.90)
@@ -367,11 +375,11 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
             "or no dispatch reached him for the march phase")
 
     if state.battle_result:
-        s0 = state.battle_result.get('s', [{}, {}])[0]
         if state.battle_result.get('win') == 0:
             io.print()
             io.print("  'The patrol was seen off cleanly. Good work on the road.'")
-            prisoners = max(1, s0.get('dead', 0) // 10)
+            # The battle result counts the men captured on each side; side 1 is the patrol.
+            prisoners = state.battle_result['s'][1].get('cap', 0)
             if prisoners > 0:
                 ransom = state.commission.culture['career']['ransom_share']
                 io.print(f"  Prisoners are taken; the Crown will claim its share of their ransom.")
@@ -402,23 +410,8 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
     state.patron_favor = favor
     state.inspector.set_favor(base, mission_delta, quarter_delta, favor, mission_believed)
 
-    thresholds = state.commission.culture['career']['credit_thresholds']
-    labels = state.commission.culture['doctrine_vocab']['favor_labels']
-
-    def _label(f: float) -> str:
-        ordered = [
-            (thresholds.get('acclaim', 0.80), labels[4] if len(labels) > 4 else 'acclaim'),
-            (thresholds.get('favor',   0.60), labels[3] if len(labels) > 3 else 'favor'),
-            (thresholds.get('neutral', 0.40), labels[2] if len(labels) > 2 else 'neutral'),
-            (thresholds.get('cold',    0.20), labels[1] if len(labels) > 1 else 'cold'),
-            (thresholds.get('censure', 0.00), labels[0] if labels else 'censure'),
-        ]
-        for threshold, lbl in ordered:
-            if f >= threshold:
-                return lbl
-        return ordered[-1][1]
-
-    credit = _label(favor)
+    standing = standing_for(favor, state.commission.culture)
+    credit = standing['label']
     court_explain.append(
         f"favor {base:.2f} start {mission_delta:+.2f} mission "
         f"{quarter_delta:+.2f} quarter = {favor:.2f} [{credit}]")
@@ -433,9 +426,9 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
     else:
         io.print("  You stand about where you began in his regard.")
 
-    if favor >= thresholds.get('favor', 0.60):
+    if standing['key'] in ('acclaim', 'favor'):
         io.print("  Lord Camoys offers you a commission for the next season.")
-    elif favor >= thresholds.get('neutral', 0.40):
+    elif standing['key'] == 'neutral':
         io.print("  Your service is noted. A commission may come — in time.")
         if mission_believed and qp == 'free_rein':
             io.print("  To stand higher, hold a tighter quarter — free rein wins the")

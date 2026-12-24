@@ -10,6 +10,10 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+# One lattice agent stands for about ten men. Cohort receipts carry 'n' in
+# agents; anything shown to the player as a count of men multiplies by this.
+MEN_PER_AGENT = 10
+
 
 @dataclass
 class Commission:
@@ -41,6 +45,7 @@ def generate_commission(culture: Dict, rng) -> Commission:
         'deadline_days': _deadline_for(mission, culture),
         'quarter_policy': 'liberal',    # player may negotiate at muster
         'co_commander':  None,
+        'army_size':     army_men(army['cohorts']),
     }
 
     return Commission(
@@ -52,6 +57,25 @@ def generate_commission(culture: Dict, rng) -> Commission:
         strings=strings,
         culture=culture,
     )
+
+
+def army_men(cohorts: List[Dict]) -> int:
+    """Total men in a list of cohort receipts (agents x MEN_PER_AGENT)."""
+    return sum(c.get('n', 0) for c in cohorts if isinstance(c, dict)) * MEN_PER_AGENT
+
+
+def standing_for(favor: float, culture: Dict) -> Dict[str, Any]:
+    """The patron's standing band for a favor value.
+
+    Reads culture['career']['standing'], a list ordered high to low of
+    {'key', 'at', 'label', 'prose'}; returns the first band whose 'at'
+    threshold the favor reaches, or the lowest band.
+    """
+    bands = culture['career']['standing']
+    for band in bands:
+        if favor >= band['at']:
+            return band
+    return bands[-1]
 
 
 def apply_quarter_policy(commission: Commission, policy: str) -> None:
@@ -75,7 +99,7 @@ def muster_summary(commission: Commission) -> str:
         f"Deadline: {commission.strings['deadline_days']} days",
         f"Army: {commission.army_name}",
         "",
-        "  Cohort                    Men  Equipment",
+        "  Cohort                     Men  Equipment",
         "  " + "-" * 50,
     ]
     for c in commission.army_cohorts:
@@ -89,7 +113,7 @@ def muster_summary(commission: Commission) -> str:
         if c.get('mounted'):
             equip_parts.append('mounted')
         equip = ', '.join(equip_parts) if equip_parts else '—'
-        lines.append(f"  {c['label']:<25} {c['n']:>4}  {equip}")
+        lines.append(f"  {c['label']:<25} {c['n'] * MEN_PER_AGENT:>5}  {equip}")
     lines += [
         "",
         f"Quarter policy: {commission.strings['quarter_policy']}",
