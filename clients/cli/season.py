@@ -53,6 +53,7 @@ from core.siege import run_siege
 from core.march import run_march
 from core.lattice import Battle
 from core.chain import siege_to_march, march_to_battle
+from core.scenarios.sides import view_from
 from core.stations import Station, STATIONS, StationState, observation_source
 from clients.cli.inspect import (
     Inspector, captain_eye, muster_hint, dispatch as inspect_dispatch,
@@ -93,6 +94,10 @@ class _MockIO(_IO):
 
 # ------------------------------------------------------------------
 # Pending order
+
+# The commission's army is side 0 in every battle scenario the season plays.
+PLAYER_SIDE = 0
+
 
 @dataclass
 class PendingOrder:
@@ -443,25 +448,24 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
         battle_scn = march_to_battle(state.march_result, agincourt(), rest_nights=1)
     else:
         battle_scn = agincourt()
-    battle_scn['marching_side'] = 0
+    battle_scn['marching_side'] = PLAYER_SIDE
 
     tr = Trace(phase='battle', scenario='agincourt', seed=state.seed)
     result = Battle(battle_scn, state.seed, trace=tr).run()
     state.battle_result = result
     state.trace_phases.append(tr)
 
-    winner = {0: 'English', 1: 'French'}.get(result['win'], 'unknown')
-    s0, s1 = result['s'][0], result['s'][1]
-    if result['win'] == 0:
-        io.print("  The day is yours. The French array broke and was ridden down;")
+    v = view_from(result, PLAYER_SIDE)
+    if v['won']:
+        io.print(f"  The day is yours. The {v['enemy_name']} array broke and was ridden down;")
         io.print("  the dead lay thick, and far more of theirs than of ours.")
-    elif result['win'] == 1:
+    elif v['lost']:
         io.print("  The day is lost. Your line gave way, and the field is theirs.")
     else:
         io.print("  The fight was broken off undecided.")
     state.inspector.set_explain("the battle", [
-        f"winner: {winner}",
-        f"English dead {s0['dead']:,}; French dead {s1['dead']:,}",
+        f"winner: {result.get('winner') or 'none'}",
+        f"{v['own_name']} dead {v['own']['dead']:,}; {v['enemy_name']} dead {v['enemy']['dead']:,}",
         "casualties concentrate in the pursuit of the broken side (casualties live in the pursuit)",
     ])
     if state.inspector.ledger:
@@ -470,14 +474,14 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     source = observation_source(state.station)
     if source is not None:
         state.commander_beliefs.observe('battle', {
-            'won': (result['win'] == 0),
+            'won': v['won'],
         }, source=source)
 
-    won = (result['win'] == 0)
+    won = v['won']
     full_claims = {
         'won': won,
-        'casualties': s0['dead'],
-        'enemy_dead': s1['dead'],
+        'casualties': v['own']['dead'],
+        'enemy_dead': v['enemy']['dead'],
     }
     partial_claims = {'won': won}
     _ask_dispatch(state, 'battle', io, full_claims, partial_claims)
@@ -708,8 +712,8 @@ def _print_status(state: SeasonState, io: _IO) -> None:
         io.print(f"  March:  {'arrived' if state.march_result['arrived'] else 'failed'} "
                  f"day {_phase_days(state.march_result)}")
     if state.battle_result:
-        win = state.battle_result.get('win')
-        io.print(f"  Battle: {'English' if win == 0 else 'French' if win == 1 else 'withdrew'}")
+        v = view_from(state.battle_result, PLAYER_SIDE)
+        io.print(f"  Battle: {v['own_name'] if v['won'] else v['enemy_name'] if v['lost'] else 'withdrew'}")
     if state.pending_orders:
         io.print(f"  Pending: {len(state.pending_orders)} order(s) in transit")
 
@@ -955,10 +959,13 @@ def _print_court_scene(state: SeasonState, io: _IO,
 
 
 def _print_ransoms(state: SeasonState, io: _IO, career: Dict) -> None:
-    if not (state.battle_result and state.battle_result.get('win') == 0):
+    if not state.battle_result:
         return
-    # The battle result counts the men captured on each side; side 1 is the enemy.
-    prisoners = state.battle_result['s'][1].get('cap', 0)
+    v = view_from(state.battle_result, PLAYER_SIDE)
+    if not v['won']:
+        return
+    # The battle result counts the men captured on each side.
+    prisoners = v['enemy'].get('cap', 0)
     if prisoners > 0:
         ransom_share = career.get('ransom_share', 0.33)
         io.print()

@@ -60,3 +60,19 @@ def won(result, name: str) -> bool:
 def wins(results, name: str) -> int:
     """Count the results won by the side called `name`."""
     return sum(won(r, name) for r in results)
+
+
+def view_from(result, side: int) -> dict:
+    """Read a battle result from one side's seat.
+
+    Returns own and enemy stats and names, and whether that side won or lost
+    (both False when the battle had no winner or was never joined).
+    """
+    names = side_names(result)
+    stats = result.get('s') or [{}, {}]
+    win = result.get('win', -1)
+    return dict(
+        own=stats[side], enemy=stats[1 - side],
+        own_name=names[side], enemy_name=names[1 - side],
+        won=(win == side), lost=(win == 1 - side),
+    )
