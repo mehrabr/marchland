@@ -5,7 +5,8 @@ Usage:
 
 One full campaign season: arrival → operations → audit → winter court.
 The player makes at least 4 meaningful decisions; the patron's winter court
-assessment is drawn from their belief_db (dispatches only), not the trace.
+assessment is drawn from patron_beliefs (dispatches only), not the trace.
+The Table shows commander_beliefs: what the commander saw or was told.
 
 M4 additions:
   - StationState tracks the commander's position (CAMP / HILL / KNOT / FRONT_RANK)
@@ -41,9 +42,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.commission import Commission, generate_commission, apply_quarter_policy, muster_summary
+from core.commission import (
+    Commission, generate_commission, apply_quarter_policy, muster_summary,
+    standing_for, army_men,
+)
 from core.belief_db import BeliefDB, trace_to_summary
-from core.missions import MISSIONS, evaluate_mission, patron_believes_success
+from core.missions import evaluate_mission, patron_believes_success, objective_prose
 from core.trace import Trace, compose_traces
 from core.siege import run_siege
 from core.march import run_march
@@ -99,6 +103,24 @@ class PendingOrder:
 
 
 # ------------------------------------------------------------------
+# Decision-point event
+
+@dataclass
+class DecisionEvent:
+    """A decision-point event; `shown` is set once a hold has printed it.
+
+    Indexes like the tuple it replaced: (day, event_type, description).
+    """
+    day: int
+    event_type: str
+    description: str
+    shown: bool = False
+
+    def __getitem__(self, i):
+        return (self.day, self.event_type, self.description)[i]
+
+
+# ------------------------------------------------------------------
 # Season state
 
 class SeasonState:
@@ -108,7 +130,10 @@ class SeasonState:
                  instant_orders: bool = False):
         self.commission = commission
         self.seed = seed
-        self.belief_db = BeliefDB()
+        # Two stores of knowledge. The patron knows only what riders carried
+        # to him; the commander knows what they saw and what the army reported.
+        self.patron_beliefs = BeliefDB()
+        self.commander_beliefs = BeliefDB()
         self.inspector = Inspector()
         self.trace_phases: List[Trace] = []
         self.composed_trace: Optional[Dict] = None
@@ -137,10 +162,10 @@ class SeasonState:
         self.instant_orders: bool = instant_orders
 
         # M7.A: decision-point event queue and scene log
-        # Each entry: (day, event_type, description)
+        # Each entry: DecisionEvent(day, event_type, description)
         # event_types: officer_requests_orders, contact_report, order_outcome_lands,
         #              deadline_approaching, sentiment_threshold, dawn_before_battle
-        self.decision_events: List[tuple] = []
+        self.decision_events: List[DecisionEvent] = []
         self.scene_log: List[str] = []   # M7.A.4: all scene outcomes (for VN discipline test)
 
     def elapsed(self, days: int):
@@ -150,18 +175,22 @@ class SeasonState:
         if self.day >= deadline - 3 and not any(
             e[1] == 'deadline_approaching' for e in self.decision_events
         ):
-            self.decision_events.append(
-                (self.day, 'deadline_approaching',
-                 f"Day {self.day}: deadline is {deadline - self.day} days away.")
-            )
+            self.decision_events.append(DecisionEvent(
+                self.day, 'deadline_approaching',
+                f"Day {self.day}: deadline is {deadline - self.day} days away."))
 
     def record_decision_event(self, event_type: str, description: str) -> None:
         """M7.A.1: register a decision-point event in the queue."""
-        self.decision_events.append((self.day, event_type, description))
+        self.decision_events.append(DecisionEvent(self.day, event_type, description))
 
     def record_scene_outcome(self, outcome: str) -> None:
         """M7.A.4: log a scene outcome. Used to verify VN discipline (no scripted outcomes)."""
         self.scene_log.append(f"day={self.day} station={self.station.value}: {outcome}")
+
+    @property
+    def belief_db(self) -> BeliefDB:
+        """The patron's view (read-only alias of patron_beliefs)."""
+        return self.patron_beliefs
 
     @property
     def station(self) -> Station:
@@ -246,10 +275,36 @@ _DISPATCH_EXPLANATION = """\
     none     → patron learns nothing of this phase"""
 
 
+# Confidence of the army's own report to its commander.
+_FIELD_REPORT_CONFIDENCE = 0.90
+
+
+def _observation_source(station: Station) -> Optional[str]:
+    """How a commander at this station sees an operation, or None if blind."""
+    # replace with core.stations.observation_source after merge
+    return {
+        Station.KNOT: 'sightlines',
+        Station.HILL: 'landscape',
+        Station.FRONT_RANK: 'nearby_units',
+    }.get(station)
+
+
+def _phase_days(result: Dict) -> int:
+    """Days an operation took: siege results say 'day', march results 'days'."""
+    return result['day'] if 'day' in result else result['days']
+
+
 def _ask_dispatch(state: SeasonState, phase: str, io: _IO,
                   full_claims: Dict[str, Any],
                   partial_claims: Optional[Dict[str, Any]] = None) -> None:
-    """Ask player how to report this phase; update belief_db accordingly."""
+    """Ask the player how to report this phase to the patron.
+
+    The commander has the army's full report whatever is sent on, so the
+    full claims go into commander_beliefs first; only the chosen dispatch
+    goes into patron_beliefs.
+    """
+    state.commander_beliefs.receive_dispatch(phase, full_claims,
+                                             _FIELD_REPORT_CONFIDENCE)
     io.print(_DISPATCH_EXPLANATION)
     choice = io.input(_DISPATCH_PROMPT).strip().lower()
     if choice == 'none':
@@ -265,7 +320,7 @@ def _ask_dispatch(state: SeasonState, phase: str, io: _IO,
         claims = full_claims
         conf = 0.90
 
-    state.belief_db.receive_dispatch(phase, claims, conf)
+    state.patron_beliefs.receive_dispatch(phase, claims, conf)
     io.print(f"  Rider dispatched ({choice}, confidence {conf:.0%}).")
 
 
@@ -286,11 +341,12 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
     result = run_siege(scn, state.seed, trace=tr)
     state.siege_result = result
     state.trace_phases.append(tr)
-    state.elapsed(result['day'])
+    days = _phase_days(result)
+    state.elapsed(days)
 
     vocab = state.commission.culture['doctrine_vocab']['victory_terms']
     outcome_label = vocab.get(result['outcome'], result['outcome'])
-    io.print(f"  Harfleur {outcome_label} on day {result['day']}.")
+    io.print(f"  Harfleur {outcome_label} on day {days}.")
     # The cost, spoken in the world; the figures go behind 'explain'/'ledger'.
     if result['unfit_frac'] >= 0.25:
         io.print("  The siege came dear without a blow struck: the camp sickness")
@@ -298,7 +354,7 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
     elif result['dead'] or result['sick']:
         io.print("  Some were lost to the flux in the wet camps, but the host holds together.")
     state.inspector.set_explain("the siege", [
-        f"outcome {result['outcome']} on day {result['day']} (siege clock: disease, supply, honour)",
+        f"outcome {result['outcome']} on day {days} (siege clock: disease, supply, honour)",
         f"besieger dead {result['dead']:,}; sick {result['sick']:,}; unfit fraction {result['unfit_frac']:.1%}",
         "the unfit fraction carries forward as starting fatigue for the march",
     ])
@@ -306,24 +362,17 @@ def _run_siege_op(state: SeasonState, io: _IO) -> None:
         state.inspector.render_explain(io)
 
     # Station-aware observation: HILL/KNOT can see results directly
-    if state.station in (Station.HILL, Station.KNOT):
-        source = 'sightlines' if state.station == Station.KNOT else 'landscape'
-        state.belief_db.observe('siege', {
-            'outcome': result['outcome'],
-            'day': result['day'],
-        }, source=source)
-
-    full_claims = {
-        'outcome': result['outcome'],
-        'day': result['day'],
-        'casualties': result['dead'],
-    }
     partial_claims = {
         'outcome': result['outcome'],
-        'day': result['day'],
+        'day': days,
     }
+    if state.station in (Station.HILL, Station.KNOT):
+        state.commander_beliefs.observe(
+            'siege', partial_claims, source=_observation_source(state.station))
+
+    full_claims = dict(partial_claims, casualties=result['dead'])
     _ask_dispatch(state, 'siege', io, full_claims, partial_claims)
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _run_march_op(state: SeasonState, io: _IO) -> None:
@@ -350,42 +399,39 @@ def _run_march_op(state: SeasonState, io: _IO) -> None:
     result = run_march(march_scn, state.seed, trace=tr)
     state.march_result = result
     state.trace_phases.append(tr)
-    state.elapsed(result['days'])
+    days = _phase_days(result)
+    state.elapsed(days)
 
     if result['arrived']:
-        io.print(f"  The host came through to Agincourt in {result['days']} days.")
+        io.print(f"  The host came through to Agincourt in {days} days.")
     else:
-        io.print(f"  After {result['days']} days the host had not made Agincourt — the road beat it.")
+        io.print(f"  After {days} days the host had not made Agincourt — the road beat it.")
     weary = result['fatigue'] > 0.30
     io.print("  They came to the field footsore"
              + (" and hard-used — they will not be at their best." if weary else ", but in order."))
     state.inspector.set_explain("the march", [
-        f"arrived={result['arrived']} in {result['days']} days; {result['effective']:,} effectives came through",
+        f"arrived={result['arrived']} in {days} days; {result['effective']:,} effectives came through",
         f"fatigue on arrival {result['fatigue']:.1%}; it amplifies the opening hazard of the battle (fat_amp=2.0)",
         f"supply remaining {result['stock_days']:.1f} days",
     ])
     if state.inspector.ledger:
         state.inspector.render_explain(io)
 
-    if state.station in (Station.HILL, Station.KNOT):
-        source = 'sightlines' if state.station == Station.KNOT else 'landscape'
-        state.belief_db.observe('march', {
-            'arrived': result['arrived'],
-            'day': result['days'],
-        }, source=source)
-
-    full_claims = {
-        'arrived': result['arrived'],
-        'day': result['days'],
-        'fatigue': round(result['fatigue'], 2),
-        'casualties': result.get('dead', 0) + result.get('strag', 0),
-    }
     partial_claims = {
         'arrived': result['arrived'],
-        'day': result['days'],
+        'day': days,
     }
+    if state.station in (Station.HILL, Station.KNOT):
+        state.commander_beliefs.observe(
+            'march', partial_claims, source=_observation_source(state.station))
+
+    # Casualties are the dead, as for siege and battle. Stragglers are men
+    # fallen out who may yet rejoin; they are not reported as losses.
+    full_claims = dict(partial_claims,
+                       fatigue=round(result['fatigue'], 2),
+                       casualties=result['dead'])
     _ask_dispatch(state, 'march', io, full_claims, partial_claims)
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _run_battle_op(state: SeasonState, io: _IO) -> None:
@@ -400,7 +446,7 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
         _ask_dispatch(state, 'battle', io,
                       full_claims={'won': False, 'withdrew': True},
                       partial_claims={'won': False})
-        render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+        render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
         return
 
     if state.march_result is not None:
@@ -431,13 +477,9 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     if state.inspector.ledger:
         state.inspector.render_explain(io)
 
-    if state.station in (Station.HILL, Station.KNOT, Station.FRONT_RANK):
-        source = {
-            Station.KNOT: 'sightlines',
-            Station.HILL: 'landscape',
-            Station.FRONT_RANK: 'nearby_units',
-        }[state.station]
-        state.belief_db.observe('battle', {
+    source = _observation_source(state.station)
+    if source is not None:
+        state.commander_beliefs.observe('battle', {
             'won': (result['win'] == 0),
         }, source=source)
 
@@ -449,7 +491,7 @@ def _run_battle_op(state: SeasonState, io: _IO) -> None:
     }
     partial_claims = {'won': won}
     _ask_dispatch(state, 'battle', io, full_claims, partial_claims)
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 # ------------------------------------------------------------------
@@ -482,7 +524,7 @@ def _op_siege(state: SeasonState, io: _IO) -> None:
         latency = state.station_state.latency_days
         io.print(f"  Order dispatched from {state.station_state.spec.label}. "
                  f"Rider arrives in {latency} days (ETA: day {state.day + latency}).")
-        render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+        render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_march(state: SeasonState, io: _IO) -> None:
@@ -512,7 +554,7 @@ def _op_march(state: SeasonState, io: _IO) -> None:
         latency = state.station_state.latency_days
         io.print(f"  Order dispatched from {state.station_state.spec.label}. "
                  f"Rider arrives in {latency} days (ETA: day {state.day + latency}).")
-        render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+        render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_battle(state: SeasonState, io: _IO) -> None:
@@ -542,7 +584,7 @@ def _op_battle(state: SeasonState, io: _IO) -> None:
         latency = state.station_state.latency_days
         io.print(f"  Order dispatched from {state.station_state.spec.label}. "
                  f"Rider arrives in {latency} days (ETA: day {state.day + latency}).")
-        render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+        render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_station(state: SeasonState, io: _IO, dest_name: str) -> None:
@@ -581,7 +623,7 @@ def _op_station(state: SeasonState, io: _IO, dest_name: str) -> None:
         state.patron_favor = max(0.0, state.patron_favor - 0.05)
 
     io.print(f"  Now at {spec.label}: {spec.description}")
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_wait(state: SeasonState, io: _IO, days_str: str) -> None:
@@ -595,7 +637,7 @@ def _op_wait(state: SeasonState, io: _IO, days_str: str) -> None:
     state.elapsed(days)
     state.station_state.days_at_station += days
     state._flush_matured_orders(io)
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_hold(state: SeasonState, io: _IO) -> None:
@@ -620,11 +662,13 @@ def _op_hold(state: SeasonState, io: _IO) -> None:
     state._flush_matured_orders(io)
 
     # Surface any pending decision-point events
-    unread_events = [e for e in state.decision_events if not getattr(e, '_shown', False)]
-    for ev in unread_events:
-        io.print(f"  [Decision point — {ev[1]}] {ev[2]}")
+    for ev in state.decision_events:
+        if ev.shown:
+            continue
+        io.print(f"  [Decision point — {ev.event_type}] {ev.description}")
+        ev.shown = True
 
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
 
 def _op_move(state: SeasonState, io: _IO, dest_name: str) -> None:
@@ -669,10 +713,10 @@ def _print_status(state: SeasonState, io: _IO) -> None:
     io.print(f"  Season day: {state.day} / {state.commission.strings['deadline_days']}")
     io.print(f"  Station: {STATIONS[state.station].label}")
     if state.siege_result:
-        io.print(f"  Siege:  {state.siege_result['outcome']} day {state.siege_result['day']}")
+        io.print(f"  Siege:  {state.siege_result['outcome']} day {_phase_days(state.siege_result)}")
     if state.march_result:
         io.print(f"  March:  {'arrived' if state.march_result['arrived'] else 'failed'} "
-                 f"day {state.march_result['days']}")
+                 f"day {_phase_days(state.march_result)}")
     if state.battle_result:
         win = state.battle_result.get('win')
         io.print(f"  Battle: {'English' if win == 0 else 'French' if win == 1 else 'withdrew'}")
@@ -689,7 +733,7 @@ def _operations_phase(state: SeasonState, io: _IO) -> None:
     io.print()
 
     # Show Table at the start of operations
-    render_table(state.day, state.station_state, state.belief_db, state.pending_orders, io=io)
+    render_table(state.day, state.station_state, state.commander_beliefs, state.pending_orders, io=io)
 
     while not state.done:
         deadline = state.commission.strings['deadline_days']
@@ -727,7 +771,7 @@ def _operations_phase(state: SeasonState, io: _IO) -> None:
         elif cmd == 'wait':
             _op_wait(state, io, arg)
         elif cmd == 'table':
-            render_table(state.day, state.station_state, state.belief_db,
+            render_table(state.day, state.station_state, state.commander_beliefs,
                          state.pending_orders, io=io)
         elif cmd == 'status':
             _print_status(state, io)
@@ -791,10 +835,10 @@ def _audit_phase(state: SeasonState, io: _IO) -> None:
         ts = {}
 
     mission_believed = patron_believes_success(state.commission.mission,
-                                               state.belief_db)
+                                               state.patron_beliefs)
     mission_actual = evaluate_mission(state.commission.mission, ts)
 
-    findings = state.belief_db.audit(ts)
+    findings = state.patron_beliefs.audit(ts)
     if findings:
         io.print(f"  {'Claim':<25} {'Believed':<18} {'Actual':<18} {'Match'}")
         io.print("  " + "-" * 70)
@@ -809,9 +853,7 @@ def _audit_phase(state: SeasonState, io: _IO) -> None:
         io.print("  No dispatches received — patron has no account of operations.")
     io.print()
 
-    mission_spec = MISSIONS.get(state.commission.mission, {})
-    raw_label = mission_spec.get('objective_label', state.commission.mission)
-    obj_label = _OBJECTIVE_PROSE.get(raw_label, raw_label.replace('_', ' '))
+    obj_label = objective_prose(state.commission.mission)
 
     if mission_believed:
         io.print(f"  Patron believes: {obj_label} — ACHIEVED.")
@@ -855,21 +897,18 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
     patron = state.commission.patron
     favor = state.patron_favor
     career = state.commission.culture['career']
-    thresholds = career['credit_thresholds']
-    favor_labels = state.commission.culture['doctrine_vocab']['favor_labels']
-
-    credit_label = _credit_label(favor, thresholds, favor_labels)
+    standing = standing_for(favor, state.commission.culture)
 
     io.print(f"  {patron} receives your account at court.")
     io.print()
 
-    _print_court_scene(state, io, credit_label, favor)
+    _print_court_scene(state, io, standing['key'], favor)
     _print_ransoms(state, io, career)
 
     io.print()
-    if favor >= thresholds.get('favor', 0.60):
+    if standing['key'] in ('acclaim', 'favor'):
         io.print(f"  You are offered a commission for the next season.")
-    elif favor >= thresholds.get('neutral', 0.40):
+    elif standing['key'] == 'neutral':
         io.print(f"  Your service is noted. A commission may come — in time.")
     else:
         io.print(f"  {patron} is silent on the matter of next season.")
@@ -877,7 +916,7 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
     # Standing, spoken in the world; the reckoning is behind 'inspect favor'.
     io.print()
     io.print(f"  The season is closed. In {patron}'s regard "
-             f"{_STANDING_PROSE.get(credit_label, 'you stand at ' + credit_label)}.")
+             f"{standing['prose']}.")
     if state.inspector.ledger:
         io.print()
         state.inspector.render_favor(io)
@@ -885,48 +924,23 @@ def _winter_court_phase(state: SeasonState, io: _IO) -> None:
         io.print("  (type 'inspect favor' to see the reckoning behind his regard)")
 
 
-# Court prose for the mission registry's objective labels and the culture
-# files' favor labels, so internal identifiers never reach the player.
-_OBJECTIVE_PROSE = {
-    'place_taken':       'taking of the place',
-    'field_held':        'holding of the field',
-    'country_harried':   'harrying of the country',
-    'garrison_relieved': 'relief of the garrison',
-    'convoy_delivered':  'delivery of the convoy',
-    'position_held':     'holding of the position',
-    'army_arrived':      'arrival of the army',
-    'town_pacified':     'pacifying of the town',
-}
-
-_STANDING_PROSE = {
-    'censure':       'you stand under censure',
-    'cold shoulder': 'you are given the cold shoulder',
-    'neutral':       'you stand neither high nor low',
-    'favor':         'you stand in favor',
-    'acclaim':       'you stand in acclaim',
-}
-
-
 def _print_court_scene(state: SeasonState, io: _IO,
-                       credit_label: str, favor: float) -> None:
+                       standing_key: str, favor: float) -> None:
     patron = state.commission.patron
     mission = state.commission.mission
-    mission_spec = MISSIONS.get(mission, {})
-    obj_label = _OBJECTIVE_PROSE.get(
-        mission_spec.get('objective_label', mission),
-        mission_spec.get('objective_label', mission).replace('_', ' '))
+    obj_label = objective_prose(mission)
 
-    believed_success = patron_believes_success(mission, state.belief_db)
+    believed_success = patron_believes_success(mission, state.patron_beliefs)
     qp = state.quarter_policy
     qc = state.commission.culture['quarter_customs'].get(qp, {})
 
-    if credit_label in ('acclaim', 'favor'):
+    if standing_key in ('acclaim', 'favor'):
         io.print(f"  {patron} commends the {obj_label}.")
         if qp == 'strict':
             io.print(f"  The towns speak well of your quarter — this is noted.")
         elif qp == 'free_rein':
             io.print(f"  Some murmur of excess in the quarter, but the outcome speaks.")
-    elif credit_label == 'neutral':
+    elif standing_key == 'neutral':
         io.print(f"  {patron} acknowledges the season's service.")
         if not believed_success:
             io.print("  The season falls short of the commission's terms.")
@@ -951,30 +965,23 @@ def _print_court_scene(state: SeasonState, io: _IO,
 
 
 def _print_ransoms(state: SeasonState, io: _IO, career: Dict) -> None:
-    if state.battle_result and state.battle_result.get('win') == 0:
-        fr_dead = state.battle_result['s'][1].get('dead', 0)
-        prisoners = max(1, fr_dead // 10)
+    if not (state.battle_result and state.battle_result.get('win') == 0):
+        return
+    # The battle result counts the men captured on each side; side 1 is the enemy.
+    prisoners = state.battle_result['s'][1].get('cap', 0)
+    if prisoners > 0:
         ransom_share = career.get('ransom_share', 0.33)
         io.print()
-        io.print(f"  Prisoners: {prisoners} notable men-at-arms taken.")
+        io.print(f"  Prisoners: {prisoners:,} men taken.")
         io.print(f"  Crown's ransom claim ({ransom_share:.0%}) deducted from your quarter.")
 
 
 # ------------------------------------------------------------------
 # Credit label lookup
 
-def _credit_label(favor: float, thresholds: Dict, labels: List[str]) -> str:
-    ordered = [
-        ('acclaim',  thresholds.get('acclaim',  0.80), labels[4] if len(labels) > 4 else 'acclaim'),
-        ('favor',    thresholds.get('favor',    0.60), labels[3] if len(labels) > 3 else 'favor'),
-        ('neutral',  thresholds.get('neutral',  0.40), labels[2] if len(labels) > 2 else 'neutral'),
-        ('cold',     thresholds.get('cold',     0.20), labels[1] if len(labels) > 1 else 'cold'),
-        ('censure',  thresholds.get('censure',  0.00), labels[0] if labels else 'censure'),
-    ]
-    for _, threshold, label in ordered:
-        if favor >= threshold:
-            return label
-    return ordered[-1][2]
+def _credit_label(favor: float, culture: Dict) -> str:
+    """The culture's player-facing label for a favor value."""
+    return standing_for(favor, culture)['label']
 
 
 # ------------------------------------------------------------------
@@ -1007,8 +1014,7 @@ def _arrival_scene(commission: Commission, culture: Dict, io: _IO) -> None:
     # Subordinate briefing (from their belief DB — fallible)
     # The sergeant knows the army's composition but may not know current enemy state
     mission = commission.mission
-    army_n = sum(c.get('n', 0) * 10 for c in commission.army_cohorts if isinstance(c, dict))
-    army_n = army_n or commission.strings.get('army_size', 3000)
+    army_n = army_men(commission.army_cohorts)
 
     io.print("  [SERGEANT'S BRIEFING — from camp dispatch, not ground truth]")
     io.print()
@@ -1091,7 +1097,7 @@ def run_season(culture_name: str = 'harfleur_1415', seed: int = 0,
     state.record_decision_event('officer_requests_orders',
                                 'Sergeant awaits your first operational order.')
     state.record_scene_outcome(f"arrival: commission={commission.mission}, "
-                               f"army_size={commission.strings.get('army_size', '?')}")
+                               f"army_size={commission.strings['army_size']}")
 
     # ------------------------------------------------------------------
     # Operations phase
