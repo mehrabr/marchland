@@ -10,6 +10,7 @@ Usage:
 """
 import argparse, sys, json
 from pathlib import Path
+from typing import Any, NamedTuple
 import numpy as np
 
 from core.lattice import Battle
@@ -37,6 +38,43 @@ def load_entries() -> dict:
         data = json.loads(path.read_text())
         entries.update(data)
     return entries
+
+
+class EntryRecord(NamedTuple):
+    """One battery entry row, with the positional JSON fields named.
+
+    The JSON row is ``[expect, grade, note, actual, passed]``; `source` is the
+    file the row came from.
+    """
+    expect: Any        # target range ([lo, hi]) or a text description
+    grade: str         # "A" | "B" | "C"
+    note: str          # source note
+    actual: Any        # value recorded when the entry was written
+    passed: bool       # whether `actual` met `expect` when recorded
+    source: Path | None = None
+
+
+_ENTRY_ROW_LEN = 5
+
+
+def load_entry_records(entries_dir=None) -> dict:
+    """Load battery entries as named records: target_key -> EntryRecord.
+
+    The single place that knows the positional layout of an entry row. Raises
+    ValueError for a row that is not a 5-element list, naming the file and key.
+    """
+    entries_dir = ENTRIES_DIR if entries_dir is None else Path(entries_dir)
+    records = {}
+    if not entries_dir.exists():
+        return records
+    for path in sorted(entries_dir.glob("*.json")):
+        for key, row in json.loads(path.read_text()).items():
+            if not isinstance(row, list) or len(row) != _ENTRY_ROW_LEN:
+                raise ValueError(
+                    f"{path}:{key}: entry must be a list "
+                    f"[expect, grade, note, actual, passed], got {row!r}")
+            records[key] = EntryRecord(*row, source=path)
+    return records
 
 # Chain runners live here (not in core/scenarios) to avoid circular imports.
 SCN_CHAIN = {'chain_1415': run_chain_1415}
@@ -163,44 +201,17 @@ def grade_entry(entry_name, seeds=12, counterfactual=None):
 
 
 def _resolve_scenario(key):
-    """Map a target key to a scenario name."""
-    prefix_map = {
-        "isandlwana_line": "isandlwana_line",
-        "isandlwana_square": "isandlwana_square",
-        "agincourt.": "agincourt",
-        "hastings.": "hastings",
-        "harfleur_siege": "harfleur",
-        "assault.escalade": "escalade_fresh",
-        "assault.breach_vs_fresh": "breach_fresh",
-        "assault.breach_vs_starved": "breach_starved",
-        "chain_1415.": "chain_1415",
-        # M7.0 steppe scenarios
-        "carrhae.": "carrhae",
-        "sphacteria.": "sphacteria",
-        # M7.5 dissolution
-        "winter_quarters.": "winter_quarters",
-        # M7.7 Cannae (base scenario for all cannae targets except kill_mago)
-        "cannae_216bc.win": "cannae_216bc",
-        "cannae_216bc.meaning_survives": "cannae_216bc",
-        "cannae_216bc.kill_concentration": "cannae_216bc",
-        # kill_mago counterfactual runs the kill_mago variant
-        "cannae_216bc.kill_mago_roman_win": "cannae_kill_mago",
-        # M7.7 officer probes
-        "officer_open_flank.": "officer_open_flank",
-        "officer_suicidal_order.": "officer_suicidal_order",
-        "officer_stale_order.": "officer_stale_order",
-        "officer_ambiguous_order.": "officer_ambiguous_order",
-        "officer_cavalry_judgment.": "officer_cavalry_judgment",
-        "officer_dead_repertoire.": "officer_dead_repertoire",
-        "officer_honest_report.": "officer_honest_report",
-        "officer_initiative_vs_trust.": "officer_initiative_vs_trust",
-        # Addendum Z
-        "agincourt_numbers.": "agincourt_numbers",
-    }
-    for prefix, scn in prefix_map.items():
-        if key == prefix or key.startswith(prefix):
-            return scn
-    return key.split(".")[0]
+    """Map a target key to the scenario name its check grades.
+
+    The scenario is stated on the target itself (TARGETS[key]["scenario"]).
+    """
+    return TARGETS[key]["scenario"]
+
+
+def known_scenarios() -> set:
+    """Every scenario or probe name the runner can execute."""
+    return (set(SCN_BATTLE) | set(SCN_MARCH) | set(SCN_SIEGE) | set(SCN_CHAIN)
+            | set(SCN_DISSOLUTION) | set(SCN_OFFICER) | set(SCN_NUMBERS))
 
 
 def print_table(rows):

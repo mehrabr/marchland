@@ -37,6 +37,15 @@ class ChronicleLine:
 
 
 # ------------------------------------------------------------------
+# Vantage. The chronicler stands with one side of the battle: 'our men' are
+# that side, 'the enemy' the other. The trace names sides by index
+# ('side0_broke', 'side1_broke'), so the assumption is stated here, once.
+
+NARRATOR_SIDE = 0
+ENEMY_SIDE = 1 - NARRATOR_SIDE
+
+
+# ------------------------------------------------------------------
 # Period number register
 
 _ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
@@ -282,8 +291,9 @@ def _battle_lines(trace: Dict) -> List[ChronicleLine]:
     melee = by_cause.get('melee', 0) + by_cause.get('cavalry', 0)
     pursuit = by_cause.get('pursuit', 0)
     horse_balk = _find_event(evs, 'horse_balk')
-    side0_broke = _find_event(evs, 'side0_broke')
-    side1_broke = _find_event(evs, 'side1_broke')
+    # The trace names breaks by side index; the narrator's side is stated once.
+    ours_broke = _find_event(evs, f'side{NARRATOR_SIDE}_broke')
+    enemy_broke = _find_event(evs, f'side{ENEMY_SIDE}_broke')
 
     lines: List[ChronicleLine] = []
 
@@ -308,21 +318,21 @@ def _battle_lines(trace: Dict) -> List[ChronicleLine]:
 
     # The break, the pursuit, and the lopsided dead — grounded in which side broke.
     # The broken side is run down in the flight; casualties live in the pursuit.
-    if side1_broke:
+    if enemy_broke:
         if pursuit > 0:
             tail = ("and at the last, near the day's end, the enemy broke, and "
                     "our men pursued them. The dead lay thick upon the ground, "
                     "and far more of theirs than of ours.")
-            cite = f"side1_broke@{side1_broke[1]:.0f}; {pursuit} pursuit death-certs"
+            cite = f"{enemy_broke[0]}@{enemy_broke[1]:.0f}; {pursuit} pursuit death-certs"
         else:
             tail = ("and at the last the enemy broke and quit the field, and "
                     "more of theirs than of ours lay dead upon it.")
-            cite = f"side1_broke@{side1_broke[1]:.0f}"
+            cite = f"{enemy_broke[0]}@{enemy_broke[1]:.0f}"
         lines.append(ChronicleLine(_cap(tail), cite, 'battle'))
-    elif side0_broke:
+    elif ours_broke:
         tail = ("and at the last our own line gave way; we were driven from the "
                 "field, and the greater part of the slain were our own.")
-        lines.append(ChronicleLine(_cap(tail), f"side0_broke@{side0_broke[1]:.0f}", 'battle'))
+        lines.append(ChronicleLine(_cap(tail), f"{ours_broke[0]}@{ours_broke[1]:.0f}", 'battle'))
     elif lines:
         lines.append(ChronicleLine(
             "Neither side would break, and the dead lay thick on both alike.",

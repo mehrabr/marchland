@@ -38,6 +38,8 @@ import re
 import sys
 from pathlib import Path
 
+from battery.runner import load_entry_records
+
 # ---------------------------------------------------------------------------
 # Rule (a): casualty magnitudes may not be graded A.
 
@@ -70,24 +72,21 @@ def _is_casualty_key(key: str) -> bool:
 def scan_entries() -> list[tuple[str, str, str]]:
     """Return (location, message, rule) for casualty targets graded A.
 
-    Entry shape:  {"key": [target, grade, note, actual, pass]}   (grade at [1])
-    Calibration:  {"scn": {"key": [target, grade, actual, pass]}} (grade at [1])
+    Entries are read as named records (battery.runner.load_entry_records).
+    Calibration:  {"scn": {"key": [target, grade, actual, pass]}} (grade at [1]);
+    a four-field row with no note, so it is not an entry record.
     """
     violations: list[tuple[str, str, str]] = []
 
     # battery/entries/*.json
-    if ENTRIES_DIR.exists():
-        for path in sorted(ENTRIES_DIR.glob("*.json")):
-            data = json.loads(path.read_text())
-            for key, row in data.items():
-                if not _is_casualty_key(key):
-                    continue
-                grade = row[1] if isinstance(row, list) and len(row) > 1 else None
-                if grade == "A":
-                    violations.append(
-                        (f"{path}:{key}",
-                         f"casualty target '{key}' is graded A; Delbrück's law caps casualties at B",
-                         "casualty-grade-A"))
+    for key, entry in load_entry_records(ENTRIES_DIR).items():
+        if not _is_casualty_key(key):
+            continue
+        if entry.grade == "A":
+            violations.append(
+                (f"{entry.source}:{key}",
+                 f"casualty target '{key}' is graded A; Delbrück's law caps casualties at B",
+                 "casualty-grade-A"))
 
     # data/calibration.json (nested by scenario)
     if CALIBRATION.exists():

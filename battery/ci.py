@@ -11,7 +11,7 @@ Usage:
     python -m battery.ci --seeds 50
 """
 import argparse, sys
-from battery.runner import grade_all, load_entries, print_table
+from battery.runner import grade_all, load_entries, load_entry_records, print_table
 from battery.targets import TARGETS
 
 
@@ -36,7 +36,7 @@ def main() -> None:
         print("Format: {\"target.key\": [range_desc, grade, source_note, actual, pass]}")
         sys.exit(1)
 
-    entries = load_entries()
+    entries = load_entry_records()
 
     rows, a_failures = grade_all(args.seeds)
     print_table(rows)
@@ -48,8 +48,7 @@ def main() -> None:
     if b_warns:
         print("Grade-B warnings (findings, not failures):")
         for key, *_ in b_warns:
-            entry = entries.get(key, [])
-            note = entry[2] if len(entry) > 2 else ""
+            note = entries[key].note if key in entries else ""
             print(f"  [{key}]  {note}")
         print()
 

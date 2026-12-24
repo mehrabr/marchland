@@ -12,15 +12,18 @@ import sys
 from pathlib import Path
 
 from core.chain import run_chain_1415
+from core.scenarios.sides import other_side, side_stats, wins
 from tools.chronicle import generate_chronicle
 
 
-def _win_label(win: int) -> str:
-    if win == 0:
-        return "English"
-    if win == 1:
-        return "French"
-    return "draw"
+# The 1415 chain is told from the English side; the name is looked up in each
+# battle result's `sides`, never assumed to be index 0.
+PLAYER_SIDE = "English"
+
+
+def _win_label(battle: dict) -> str:
+    """Name of the side that won this battle result, or 'draw'."""
+    return battle["winner"] or "draw"
 
 
 def run_1415(seeds: int = 12, out_dir: Path = None):
@@ -32,7 +35,7 @@ def run_1415(seeds: int = 12, out_dir: Path = None):
         print(f"  seed {seed:2d}: siege={r['siege']['outcome']:12s} "
               f"day={r['siege']['day']:2d}  "
               f"march={'OK' if r['march']['arrived'] else 'FAIL'}  "
-              f"battle={_win_label(r['battle']['win'])}")
+              f"battle={_win_label(r['battle'])}")
 
     _print_outcome_table(results, seeds)
 
@@ -59,7 +62,9 @@ def run_1415(seeds: int = 12, out_dir: Path = None):
 
 
 def _print_outcome_table(results, seeds):
-    eng_wins = sum(r['battle']['win'] == 0 for r in results)
+    battles = [r['battle'] for r in results]
+    foe_side = other_side(battles[0], PLAYER_SIDE)
+    eng_wins = wins(battles, PLAYER_SIDE)
     arrived = sum(r['march']['arrived'] for r in results)
     negotiated = sum(r['siege']['outcome'] == 'NEGOTIATED' for r in results)
 
@@ -68,20 +73,20 @@ def _print_outcome_table(results, seeds):
     print(f"{'='*60}")
     print(f"  Harfleur siege:    NEGOTIATED {negotiated}/{seeds}")
     print(f"  Agincourt march:   arrived    {arrived}/{seeds}")
-    print(f"  Agincourt battle:  English    {eng_wins}/{seeds}")
+    print(f"  Agincourt battle:  {PLAYER_SIDE:<10} {eng_wins}/{seeds}")
     print(f"{'='*60}")
 
     # median stats
     import numpy as np
     med_unfit = float(np.median([r['siege']['unfit_frac'] for r in results]))
     med_fat = float(np.median([r['march']['fatigue'] for r in results]))
-    med_eng_dead = float(np.median([r['battle']['s'][0]['dead'] for r in results]))
-    med_fr_dead = float(np.median([r['battle']['s'][1]['dead'] for r in results]))
+    med_eng_dead = float(np.median([side_stats(b, PLAYER_SIDE)['dead'] for b in battles]))
+    med_fr_dead = float(np.median([side_stats(b, foe_side)['dead'] for b in battles]))
 
     print(f"  Siege unfit frac:  {med_unfit:.2f} (median)")
     print(f"  March fatigue:     {med_fat:.2f} (median)")
-    print(f"  English dead:      {med_eng_dead:.0f} (median)")
-    print(f"  French dead:       {med_fr_dead:.0f} (median)")
+    print(f"  {PLAYER_SIDE + ' dead:':<18} {med_eng_dead:.0f} (median)")
+    print(f"  {foe_side + ' dead:':<18} {med_fr_dead:.0f} (median)")
     print()
 
 
