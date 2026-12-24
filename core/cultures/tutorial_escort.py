@@ -84,8 +84,8 @@ CULTURE = {
             'cohorts': [
                 {
                     'label': 'Men-at-arms',
-                    'side': 0, 'n': 200,
-                    'x': (30, 60), 'y': (30, 120),
+                    'side': 0, 'n': 100,
+                    'x': (60, 100), 'y': (50, 180),
                     'hold': 1, 'err': 0.75, 'armor': 0.80,
                     'belief': 0.80, 'disc': 0.75, 'fat0': 0.05,
                     # B: partial harness (armor=0.80)
@@ -94,7 +94,7 @@ CULTURE = {
                 {
                     'label': 'Archers (south)',
                     'side': 0, 'n': 50,
-                    'x': (20, 55), 'y': (0, 30),
+                    'x': (50, 90), 'y': (0, 50),
                     'hold': 1, 'ranged': 1, 'ammo': 8,
                     'err': 0.85, 'armor': 0.15, 'belief': 0.80,
                     'disc': 0.60, 'fat0': 0.05,
@@ -103,7 +103,7 @@ CULTURE = {
                 {
                     'label': 'Archers (north)',
                     'side': 0, 'n': 50,
-                    'x': (20, 55), 'y': (120, 150),
+                    'x': (50, 90), 'y': (180, 230),
                     'hold': 1, 'ranged': 1, 'ammo': 8,
                     'err': 0.85, 'armor': 0.15, 'belief': 0.80,
                     'disc': 0.60, 'fat0': 0.05,

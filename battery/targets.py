@@ -191,7 +191,7 @@ TARGETS = {
         "description": "English win all seeds via full Harfleur→March→Agincourt chain",
         "grade": "A",
         "check": lambda results: wins([r["battle"] for r in results], "English") == len(results),
-        "note": "Validated target: chain fat0 mapping produces same outcome as agincourt_marched baseline",
+        "note": "One army through all phases: 11,300 land, about 6,600 reach the field against 12,000 French",
     },
     "chain_1415.march_arrives": {
         "scenario": "chain_1415",

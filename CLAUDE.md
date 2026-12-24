@@ -37,7 +37,8 @@ core/            headless sim library; imports nothing from clients/
   lattice.py       BP-Lattice battle resolver
   siege.py         siege clock
   march.py         march model
-  chain.py         siege → march → battle field mappings
+  army.py          the army as one force; the only agent-to-men conversions
+  chain.py         one army through siege → march → battle
   trace.py         event log and death certificates
   stations.py      command stations and order latency
   commission.py    commission generator
@@ -87,6 +88,7 @@ Run all four checks before pushing. CI runs them on Python 3.12 with `numpy==2.4
 - **New scenarios ship with a battery entry** in `battery/entries/`.
 - **No numpy or sim objects leave `core/`.** Clients consume plain dicts and the trace.
 - **Documentation sync.** A change to a Law, a frozen constant, the reproducibility envelope or a named mechanism requires a matching `README.md` or `BIBLE.md` edit in the same commit.
+- **One army.** The culture file deals the army; `core/army.py` and `core/chain.py` carry it through every phase. Do not hardcode a headcount in a client or set a marching side's cohort sizes by hand.
 - **Read battle results by side name.** Use `result['winner']` and the helpers in `core/scenarios/sides.py`; do not compare `win` to 0 or 1 outside the resolver.
 - **Two belief stores.** `SeasonState.patron_beliefs` holds what dispatches told the patron and feeds the audit. `commander_beliefs` holds what the player knows and feeds the Table. Never write a sighting into the patron's store.
 - **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `objective_prose` in `core/missions.py` and `career['standing']` in the culture files).
@@ -112,8 +114,9 @@ Grade-B findings the battery prints as warnings:
 
 Game-side gaps:
 
-- The 1415 chain mixes two headcount accounts: Curry's for the siege and march, Barker's for the battle. About 2,200 men vanish in `march_to_battle` on seed 0.
-- The tutorial musters 300 while its skirmish fights about 2,000.
+- The 1415 chain lands Curry's 11,300 and fields about 6,300 to 6,750 at Agincourt, between Barker's 6,000 and Curry's 8,700. The gap from Curry is the siege model's unfit share, about 27% against the roughly 12% his records give (1,330 invalided, 36 dead).
+- Siege and march losses fall on cohorts in proportion to strength; no phase tracks losses per cohort.
+- The tutorial escort is 2,000 men, which is large for an escort. It is sized to what the skirmish scenario fights.
 - A season offers about four decisions (quarter policy, siege tactic, march pace, engage or withdraw).
 - Siege, march and battle orders can all be queued on day 0, before any result is known.
 - `core/officer.py` is not wired into battles, so subordinates never refuse, misread or exploit.
