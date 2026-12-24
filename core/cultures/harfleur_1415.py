@@ -27,7 +27,6 @@ CULTURE = {
             'ABANDONED_supply': 'raised for supply',
             'ONGOING': 'still sitting',
         },
-        'favor_labels': ['censure', 'cold shoulder', 'neutral', 'favor', 'acclaim'],
     },
 
     # Cost in patron influence-points to occupy each command station (D receipt: institutions)
@@ -41,17 +40,14 @@ CULTURE = {
     # Quarter policy effects on campaign state (C receipts: campaign state modifiers)
     'quarter_customs': {
         'strict': {
-            'army_morale_mod': -0.05,
             'patron_favor_mod': +0.10,
             'note': 'No pillage; town folk unmolested; patron content.',
         },
         'liberal': {
-            'army_morale_mod': 0.00,
             'patron_favor_mod': 0.00,
             'note': 'Controlled contribution; the custom of the age.',
         },
         'free_rein': {
-            'army_morale_mod': +0.10,
             'patron_favor_mod': -0.15,
             'note': 'Full plunder; men content but patron wary of the account.',
         },
@@ -64,13 +60,20 @@ CULTURE = {
         'winter_court_venue': 'Calais',
         'ransom_share': 0.33,            # share of prisoners' ransom the crown claims
         'season_deadline': 90,           # days for the full Harfleur→Agincourt chain
-        'credit_thresholds': {
-            'acclaim':  0.80,
-            'favor':    0.60,
-            'neutral':  0.40,
-            'cold':     0.20,
-            'censure':  0.00,
-        },
+        # The patron's standing bands, high to low: a favor value falls in the
+        # first band whose 'at' it reaches. 'label' and 'prose' are player-facing.
+        'standing': [
+            {'key': 'acclaim', 'at': 0.80, 'label': 'acclaim',
+             'prose': 'you stand in acclaim'},
+            {'key': 'favor',   'at': 0.60, 'label': 'favor',
+             'prose': 'you stand in favor'},
+            {'key': 'neutral', 'at': 0.40, 'label': 'neutral',
+             'prose': 'you stand neither high nor low'},
+            {'key': 'cold',    'at': 0.20, 'label': 'cold shoulder',
+             'prose': 'you are given the cold shoulder'},
+            {'key': 'censure', 'at': 0.00, 'label': 'censure',
+             'prose': 'you stand under censure'},
+        ],
     },
 
     # This commission is specifically a siege; pool is singular for the vertical slice.

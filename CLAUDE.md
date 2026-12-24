@@ -48,7 +48,8 @@ core/            headless sim library; imports nothing from clients/
   officer.py       officer model (spike; no callers in the sim)
   quantity.py      graded quantities
   constants.py     frozen constants with class labels
-  scenarios/       battle scenario data
+  scenarios/       battle scenario data; each battle names its `sides` and labels its cohorts
+                   (sides.py reads results by side name)
   cultures/        culture data (doctrine, station prices, career frame)
 battery/         validation runner and CI gate
   entries/         one JSON file per battery entry
@@ -86,7 +87,9 @@ Run all four checks before pushing. CI runs them on Python 3.12 with `numpy==2.4
 - **New scenarios ship with a battery entry** in `battery/entries/`.
 - **No numpy or sim objects leave `core/`.** Clients consume plain dicts and the trace.
 - **Documentation sync.** A change to a Law, a frozen constant, the reproducibility envelope or a named mechanism requires a matching `README.md` or `BIBLE.md` edit in the same commit.
-- **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `_OBJECTIVE_PROSE` in `clients/cli/season.py`).
+- **Read battle results by side name.** Use `result['winner']` and the helpers in `core/scenarios/sides.py`; do not compare `win` to 0 or 1 outside the resolver.
+- **Two belief stores.** `SeasonState.patron_beliefs` holds what dispatches told the patron and feeds the audit. `commander_beliefs` holds what the player knows and feeds the Table. Never write a sighting into the patron's store.
+- **Player-facing prose never prints internal identifiers.** Map labels such as `place_taken` to prose (see `objective_prose` in `core/missions.py` and `career['standing']` in the culture files).
 
 ## Dependency stack
 
@@ -109,6 +112,8 @@ Grade-B findings the battery prints as warnings:
 
 Game-side gaps:
 
+- The 1415 chain mixes two headcount accounts: Curry's for the siege and march, Barker's for the battle. About 2,200 men vanish in `march_to_battle` on seed 0.
+- The tutorial musters 300 while its skirmish fights about 2,000.
 - A season offers about four decisions (quarter policy, siege tactic, march pace, engage or withdraw).
 - Siege, march and battle orders can all be queued on day 0, before any result is known.
 - `core/officer.py` is not wired into battles, so subordinates never refuse, misread or exploit.

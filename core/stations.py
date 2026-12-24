@@ -9,7 +9,7 @@ body can see, not what the trace knows.
 """
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, FrozenSet
+from typing import Dict, FrozenSet, Optional
 
 
 class Station(str, Enum):
@@ -24,19 +24,20 @@ class Station(str, Enum):
 class StationSpec:
     label: str
     description: str
-    information_set: FrozenSet[str]   # sources this station can access
+    information_set: FrozenSet[str]   # belief source tags visible here (see station_can_see)
     lever_set: FrozenSet[str]         # valid order types at this station
     anchor_radius_km: float           # movement radius of the station anchor point
     lottery_per_day: float            # P(leader casualty event) per day at station
     latency_days: int                 # days for orders to travel from station to cohorts
     travel_days_from_camp: int        # days to reach this station from CAMP
+    observes_as: Optional[str] = None # source tag of the commander's own direct observation
 
 
 STATIONS: Dict[Station, StationSpec] = {
     Station.CAMP: StationSpec(
         label='Camp',
         description='Pavilion command. Dispatches only; full lever set; no lottery.',
-        information_set=frozenset({'dispatches'}),
+        information_set=frozenset({'dispatch'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley'}),
         anchor_radius_km=0.0,
         lottery_per_day=0.000,
@@ -46,23 +47,25 @@ STATIONS: Dict[Station, StationSpec] = {
     Station.HILL: StationSpec(
         label='Hill',
         description='Vantage point. Landscape view; low lottery.',
-        information_set=frozenset({'dispatches', 'landscape'}),
+        information_set=frozenset({'dispatch', 'landscape'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley'}),
         anchor_radius_km=0.5,
         lottery_per_day=0.002,
         latency_days=1,
         travel_days_from_camp=1,
+        observes_as='landscape',
     ),
     Station.KNOT: StationSpec(
         label='Command Knot',
         description='Mounted among the horse. Sightlines with noise; direct command; moderate lottery.',
-        information_set=frozenset({'dispatches', 'landscape', 'sightlines'}),
+        information_set=frozenset({'dispatch', 'landscape', 'sightlines', 'nearby_units'}),
         lever_set=frozenset({'siege', 'march', 'battle', 'withdraw', 'dispatch', 'parley',
                              'reinforce', 'redirect'}),
         anchor_radius_km=1.5,
         lottery_per_day=0.010,
         latency_days=0,
         travel_days_from_camp=1,
+        observes_as='sightlines',
     ),
     Station.FRONT_RANK: StationSpec(
         label='Front Rank',
@@ -73,29 +76,26 @@ STATIONS: Dict[Station, StationSpec] = {
         lottery_per_day=0.050,
         latency_days=0,
         travel_days_from_camp=2,
+        observes_as='nearby_units',
     ),
 }
 
-# Sources visible at each station: a station sees claims from any source in
-# its information_set, plus dispatches are always visible everywhere except
-# FRONT_RANK (riders can reach CAMP/HILL/KNOT).
-_DISPATCH_STATIONS = frozenset({Station.CAMP, Station.HILL, Station.KNOT})
-_LANDSCAPE_STATIONS = frozenset({Station.HILL, Station.KNOT})
-_SIGHTLINE_STATIONS = frozenset({Station.KNOT})
-_NEARBY_STATIONS    = frozenset({Station.FRONT_RANK, Station.KNOT})
-
-SOURCE_VISIBILITY: Dict[str, FrozenSet[Station]] = {
-    'dispatch':    _DISPATCH_STATIONS,
-    'landscape':   _LANDSCAPE_STATIONS,
-    'sightlines':  _SIGHTLINE_STATIONS,
-    'nearby_units': _NEARBY_STATIONS,
-}
-
-
 def station_can_see(station: Station, source: str) -> bool:
-    """Return True if the given station can access claims from this source."""
-    visible = SOURCE_VISIBILITY.get(source, frozenset())
-    return station in visible
+    """Return True if the given station can access claims from this source.
+
+    StationSpec.information_set is the only visibility table. Riders reach
+    CAMP, HILL and KNOT, so 'dispatch' is in those three sets and not in
+    FRONT_RANK's.
+    """
+    return source in STATIONS[station].information_set
+
+
+def observation_source(station: Station) -> Optional[str]:
+    """Source tag the commander's own direct observation gets at this station.
+
+    None at CAMP: the pavilion sees nothing for itself, only dispatches.
+    """
+    return STATIONS[station].observes_as
 
 
 @dataclass

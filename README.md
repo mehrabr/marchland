@@ -120,9 +120,10 @@ After a battle or season, the chronicle generator produces a prose account — o
   officer.py       officer model with belief-DB-driven decisions (M7.7 — design spike, not yet wired into simulation)
   cultures/        culture data files (doctrine, station prices, career frame)
   scenarios/       battle scenario data files (incl. carrhae, sphacteria, winter_quarters)
+                   each battle names its sides; results carry `winner` and `sides` (see scenarios/sides.py)
 
 /battery         validation runner and CI gate
-  runner.py        runs all scenarios, grades against calibration.json
+  runner.py        runs all scenarios, grades against targets.py
   targets.py       graded target registry [range, grade A/B/C, note]
   entries/         one JSON file per battery entry
   ci.py            exit-1 on grade-A failures; warn on B/C
@@ -142,7 +143,7 @@ After a battle or season, the chronicle generator produces a prose account — o
   ensemble.py       K-seed runner; gates "near-run" chronicle language on seed splits
   chronicle.py      trace → prose with citations
 
-/data            calibration.json (the target file for battery grading)
+/data            calibration.json (grades the precision check reads)
 ```
 
 **The rule:** `core/` imports nothing from `clients/`. Clients are trace players; the sim is headless.

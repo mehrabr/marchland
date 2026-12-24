@@ -1,8 +1,9 @@
 """MARCHLAND core: mission taxonomy.
 
-Seven mission types from the spec. Each mission has:
+Eight mission types (the spec's seven plus 'march'). Each mission has:
   description       — what the patron is asking for
-  objective_label   — what the patron calls success
+  objective_label   — internal identifier for what the patron calls success
+  objective_prose   — the same, as the player reads it at audit and court
   patron_belief_claim — the claim checked in the belief_db at audit
   objective_predicate — callable(trace_summary) -> bool; ground-truth evaluation
   deadline_days     — default season clock
@@ -62,6 +63,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'siege': {
         'description': 'Reduce a fortified place; accept its surrender or storm the breach.',
         'objective_label': 'place_taken',
+        'objective_prose': 'taking of the place',
         'patron_belief_claim': 'outcome',
         'patron_success_values': ('NEGOTIATED', 'STORMED_sack'),
         'objective_predicate': _siege_success,
@@ -70,6 +72,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'intercept': {
         'description': 'Block the enemy column and hold the field.',
         'objective_label': 'field_held',
+        'objective_prose': 'holding of the field',
         'patron_belief_claim': 'won',
         'patron_success_values': (True,),
         'objective_predicate': _hold_field,
@@ -78,6 +81,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'chevauche': {
         'description': 'March through enemy country, devastating supplies.',
         'objective_label': 'country_harried',
+        'objective_prose': 'harrying of the country',
         'patron_belief_claim': 'arrived',
         'patron_success_values': (True,),
         'objective_predicate': _chevauchee_success,
@@ -86,6 +90,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'relief': {
         'description': 'Relieve a besieged garrison before it falls.',
         'objective_label': 'garrison_relieved',
+        'objective_prose': 'relief of the garrison',
         'patron_belief_claim': 'arrived',
         'patron_success_values': (True,),
         'objective_predicate': _march_arrived,
@@ -94,6 +99,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'escort': {
         'description': 'Escort a convoy or dignitary to its destination intact.',
         'objective_label': 'convoy_delivered',
+        'objective_prose': 'delivery of the convoy',
         'patron_belief_claim': 'arrived',
         'patron_success_values': (True,),
         'objective_predicate': _escort_arrived,
@@ -102,6 +108,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'hold': {
         'description': 'Defend a position until relieved or the enemy withdraws.',
         'objective_label': 'position_held',
+        'objective_prose': 'holding of the position',
         'patron_belief_claim': 'won',
         'patron_success_values': (True,),
         'objective_predicate': _hold_field,
@@ -110,6 +117,7 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'march': {
         'description': 'Reach the muster point before the season closes.',
         'objective_label': 'army_arrived',
+        'objective_prose': 'arrival of the army',
         'patron_belief_claim': 'arrived',
         'patron_success_values': (True,),
         'objective_predicate': _march_arrived,
@@ -118,12 +126,21 @@ MISSIONS: Dict[str, Dict[str, Any]] = {
     'suppress': {
         'description': 'Bring a rebellious town to terms without sacking it.',
         'objective_label': 'town_pacified',
+        'objective_prose': 'pacifying of the town',
         'patron_belief_claim': 'outcome',
         'patron_success_values': ('NEGOTIATED',),
         'objective_predicate': _suppress_success,
         'deadline_days': 45,
     },
 }
+
+
+def objective_prose(mission_key: str) -> str:
+    """Player-facing name of a mission's objective (never the identifier)."""
+    spec = MISSIONS.get(mission_key)
+    if spec is None:
+        return mission_key.replace('_', ' ')
+    return spec['objective_prose']
 
 
 def evaluate_mission(mission_key: str, trace_summary: Dict) -> bool:

@@ -19,6 +19,7 @@ from battery.targets import (
     _median_side_dead, _median_prebreak_frac, _median_negotiated_day,
     _median_val,
 )
+from core.scenarios.sides import won, wins
 
 SEEDS = 12
 
@@ -68,9 +69,9 @@ def breach_starved_results():
 # ============================================================
 
 def test_agincourt_english_win_all(agincourt_results):
-    """English (side 0) must win every seed. win==0 means French (side 1) broke."""
-    assert all(r["win"] == 0 for r in agincourt_results), \
-        f"English losses in seeds: {[i for i,r in enumerate(agincourt_results) if r['win'] != 0]}"
+    """The English must win every seed (the French break first)."""
+    assert wins(agincourt_results, "English") == len(agincourt_results), \
+        f"English losses in seeds: {[i for i,r in enumerate(agincourt_results) if not won(r, 'English')]}"
 
 
 # ============================================================
@@ -89,7 +90,7 @@ def test_agincourt_french_losses_c(agincourt_results):
 
 
 def test_agincourt_english_dead_c(agincourt_results):
-    val = _median_side_dead(agincourt_results, 0)
+    val = _median_side_dead(agincourt_results, "English")
     if not (112 <= val <= 600):
         pytest.skip(f"[grade-C] English dead {val:.0f} outside [112,600]")
 
@@ -109,8 +110,8 @@ def test_hastings_harold_falls_majority(hastings_results):
 # ============================================================
 
 def test_hastings_norman_win_majority_b(hastings_results):
-    """Norman (side 1) must win majority of seeds. [grade-B M1] Phase pacing introduces variance."""
-    norman_wins = sum(r["win"] == 1 for r in hastings_results)
+    """Normans must win majority of seeds. [grade-B M1] Phase pacing introduces variance."""
+    norman_wins = wins(hastings_results, "Norman")
     assert norman_wins > SEEDS / 2, \
         f"[grade-B] Normans win {norman_wins}/{SEEDS}; need majority (>6)"
 
@@ -127,8 +128,8 @@ def test_hastings_prebreak_frac_b(hastings_results):
 
 def test_hastings_near_run_c(hastings_results):
     """English (historical loser) wins 20-50% of seeds. M1 fix: phase pacing variance.
-    win==0 means Norman (side 1) broke -> English holds."""
-    english_win_rate = sum(r["win"] == 0 for r in hastings_results) / SEEDS
+    An English win means the Normans broke first."""
+    english_win_rate = wins(hastings_results, "English") / SEEDS
     if not (0.20 <= english_win_rate <= 0.50):
         pytest.skip(f"[grade-C] English win rate {english_win_rate:.0%}; expected 20-50%")
 
@@ -138,9 +139,9 @@ def test_hastings_near_run_c(hastings_results):
 # ============================================================
 
 def test_isandlwana_line_zulu_win_all(isandlwana_line_results):
-    """Zulu (side 1) must win every seed."""
-    assert all(r["win"] == 1 for r in isandlwana_line_results), \
-        f"British holds in seeds: {[i for i,r in enumerate(isandlwana_line_results) if r['win'] != 1]}"
+    """The Zulu must win every seed."""
+    assert wins(isandlwana_line_results, "Zulu") == len(isandlwana_line_results), \
+        f"British holds in seeds: {[i for i,r in enumerate(isandlwana_line_results) if not won(r, 'Zulu')]}"
 
 
 def test_isandlwana_line_ammo_sequence_a(isandlwana_line_results):
@@ -155,7 +156,7 @@ def test_isandlwana_line_ammo_sequence_a(isandlwana_line_results):
 
 def test_isandlwana_defender_dead_frac_b(isandlwana_line_results):
     """British dead fraction in [0.50, 0.90]. KNOWN MISS: reference at ~0.40."""
-    frac = _median_dead_frac(isandlwana_line_results, 0)
+    frac = _median_dead_frac(isandlwana_line_results, "British")
     if not (0.50 <= frac <= 0.90):
         pytest.skip(f"[grade-B KNOWN MISS] defender_dead_frac {frac:.2f}; pursuit model underdrives (post-M6)")
 
@@ -165,9 +166,9 @@ def test_isandlwana_defender_dead_frac_b(isandlwana_line_results):
 # ============================================================
 
 def test_isandlwana_square_holds_b(isandlwana_square_results):
-    """British square holds (win==0, Zulus broke) in >= 5/12 seeds. M1 target.
+    """British square holds (British win: the Zulu break first) in >= 5/12 seeds. M1 target.
     Phase pacing (Zulu waves) + British fire-rotation relief_roles enable sustained defence."""
-    holds = sum(r["win"] == 0 for r in isandlwana_square_results)
+    holds = wins(isandlwana_square_results, "British")
     assert holds >= 5, f"[grade-B] square holds {holds}/{SEEDS}; need >=5"
 
 
@@ -200,28 +201,25 @@ def test_harfleur_unfit_frac_c(harfleur_results):
 # ============================================================
 
 def test_assault_escalade_fresh_repulsed_b(escalade_fresh_results):
-    """Escalade vs fresh garrison: majority repulsed (garrison/side-0 wins -> win==0 means attackers broke,
-    win==1 means garrison broke. So garrison win = win==1 from attacker perspective...
+    """Escalade vs fresh garrison: majority repulsed.
 
-    In escalade: side0=garrison, side1=attackers.
-    win==0 means side1 (attackers) broke -> garrison holds.
-    win==1 means side0 (garrison) broke -> wall carried.
-    Majority repulsed -> majority win==0.
+    A Garrison win means the assault broke and the wall held; an Assault win
+    means the garrison broke and the wall was carried.
     """
-    held = sum(r["win"] == 0 for r in escalade_fresh_results)
+    held = wins(escalade_fresh_results, "Garrison")
     assert held > SEEDS / 2, f"[grade-B] escalade fresh: garrison held {held}/{SEEDS}; need majority"
 
 
 def test_assault_breach_fresh_contested_b(breach_fresh_results):
     """Breach vs fresh: mixed outcomes."""
-    carried = sum(r["win"] == 1 for r in breach_fresh_results)
+    carried = wins(breach_fresh_results, "Assault")
     assert 0 < carried < SEEDS, \
         f"[grade-B] breach fresh: {carried} carried / {SEEDS-carried} repulsed; expected mixed"
 
 
 def test_assault_breach_starved_carried_b(breach_starved_results):
     """Breach vs starved: majority carried. KNOWN MISS: reference achieves 5/12."""
-    carried = sum(r["win"] == 1 for r in breach_starved_results)
+    carried = wins(breach_starved_results, "Assault")
     if carried <= SEEDS / 2:
         pytest.skip(f"[grade-B KNOWN MISS] breach_starved: {carried}/{SEEDS} carried; garrison not weak enough")
 
@@ -236,8 +234,8 @@ def chain_1415_results():
 
 
 def test_chain_1415_english_win_all(chain_1415_results):
-    """English (side 0) must win every seed via the full chain. Grade A."""
-    losses = [i for i, r in enumerate(chain_1415_results) if r['win'] != 0]
+    """The English must win every seed via the full chain. Grade A."""
+    losses = [i for i, r in enumerate(chain_1415_results) if not won(r['battle'], 'English')]
     assert not losses, f"English lost in chain seeds: {losses}"
 
 

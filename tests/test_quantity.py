@@ -49,3 +49,36 @@ def test_bad_grade_and_confidence_rejected():
         Quantity(5, "scout", grade="D")
     with pytest.raises(ValueError):
         Quantity(5, "scout", confidence=1.5)
+
+
+def test_glyph_cutoffs_single_definition():
+    """One set of bands for Quantity and the Table, pinned at the confidences
+    the game produces."""
+    from core.quantity import confidence_glyph
+    from clients.cli.table import _confidence_glyph
+    assert _confidence_glyph is confidence_glyph
+    produced = {0.60: "?", 0.70: "~", 0.75: "~", 0.85: "*", 0.90: "*", 0.95: "*", 1.0: "*"}
+    for conf, glyph in produced.items():
+        assert confidence_glyph(conf) == glyph
+        assert Quantity(1, "scout", confidence=conf).glyph == glyph
+    assert confidence_glyph(0.0) == "."
+    assert confidence_glyph(0.99, stale=True) == "."
+
+
+def test_source_defaults_single_table():
+    from core.quantity import SOURCE_DEFAULTS, observe_confidence
+    from core.belief_db import BeliefDB
+    assert DEFAULT_GRADE_BY_SOURCE == {s: g for s, (g, _c) in SOURCE_DEFAULTS.items()}
+    expected = {"landscape": 0.75, "sightlines": 0.85, "nearby_units": 0.95,
+                "dispatch": 0.60, "unknown_source": 0.60}
+    for source, conf in expected.items():
+        assert observe_confidence(source) == conf
+        db = BeliefDB()
+        db.observe("battle", {"won": True}, source)
+        assert db.get("battle", "won") == (True, conf)
+
+
+def test_belief_db_observer_label():
+    from core.belief_db import BeliefDB
+    assert BeliefDB().observer == "patron"
+    assert BeliefDB(observer="commander").observer == "commander"

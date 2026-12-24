@@ -35,7 +35,7 @@ def carrhae():
 
     # Roman infantry square — ~10,000 in the field formation
     co.append(dict(
-        side=0, n=100, x=(340, 460), y=(200, 400),
+        side=0, label='Infantry square', n=100, x=(340, 460), y=(200, 400),
         hold=1, allround=1,
         err=0.65, armor=0.7, belief=0.80, disc=0.90,
         fat0=0.12, relief_roles=1,
@@ -43,14 +43,14 @@ def carrhae():
 
     # Parthian cataphracts — heavy cavalry anchor, keeps the square from dispersing
     co.append(dict(
-        side=1, n=60, x=(550, 650), y=(250, 350),
+        side=1, label='Cataphracts', n=60, x=(550, 650), y=(250, 350),
         mounted=1, err=0.70, armor=0.6, belief=0.85,
         disc=0.85, fat0=0.05, crowd_cap=10,
     ))
 
     # Parthian horse archers — main killing mechanism, encircle and volley
     co.append(dict(
-        side=1, n=200, x=(560, 700), y=(80, 520),
+        side=1, label='Horse archers', n=200, x=(560, 700), y=(80, 520),
         mounted=1, ranged=1, evade=1,
         err=0.90, armor=0.0, belief=0.80,
         disc=0.70, fat0=0.05, ammo=999,  # camel resupply (D receipt: logistics)
@@ -58,7 +58,7 @@ def carrhae():
 
     # Parthian encircling horn — closes behind the Roman column
     co.append(dict(
-        side=1, n=80, x=(50, 130), y=(150, 450),
+        side=1, label='Encircling horn', n=80, x=(50, 130), y=(150, 450),
         advdir=+1, delay=500,  # arrives after initial contact
         mounted=1, ranged=1, evade=1,
         err=0.90, armor=0.0, belief=0.80,
@@ -66,6 +66,7 @@ def carrhae():
     ))
 
     return dict(
+        sides={0: 'Roman', 1: 'Parthian'},
         field=(800, 600),
         cohorts=co,
         range={1: 160},           # Parthian composite bow (B receipt: superior range)

@@ -29,24 +29,64 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
-# Source-class → default grade *fallback*. The authoritative grade is per-scenario
-# in calibration.json; this table is only used when a scenario does not override.
-# Casualty observations are capped at B in the precision audit regardless (Delbrück's law).
-DEFAULT_GRADE_BY_SOURCE = {
-    "muster_roll": "A",
-    "pay_record": "A",
-    "indenture": "A",
-    "nearby_units": "A",   # immediate vicinity, clear (M4: conf 0.95)
-    "sightlines": "B",     # cohort-level, noise on numbers (M4: conf 0.85)
-    "scout": "B",
-    "herald": "B",
-    "subordinate_report": "B",
-    "landscape": "C",      # broad positional view (M4: conf 0.75)
-    "dispatch": "B",       # a rider's account; freshness lives in confidence
-    "rumor": "C",
-    "chronicle": "C",
-    "inference": "C",
+# Per-source defaults: source -> (grade, observe_confidence).
+#
+#   grade              default grade *fallback*. The authoritative grade is
+#                      per-scenario in calibration.json; this is only used when
+#                      a scenario does not override. Casualty observations are
+#                      capped at B in the precision audit regardless
+#                      (Delbrück's law).
+#   observe_confidence confidence BeliefDB.observe() assigns to a direct
+#                      observation with this source tag; None where the caller
+#                      supplies confidence itself (a dispatch carries its own).
+SOURCE_DEFAULTS = {
+    "muster_roll": ("A", None),
+    "pay_record": ("A", None),
+    "indenture": ("A", None),
+    "nearby_units": ("A", 0.95),   # immediate vicinity, clear but narrow
+    "sightlines": ("B", 0.85),     # cohort-level, noise on numbers
+    "scout": ("B", None),
+    "herald": ("B", None),
+    "subordinate_report": ("B", None),
+    "landscape": ("C", 0.75),      # broad positional view, no fine detail
+    "dispatch": ("B", None),       # a rider's account; freshness lives in confidence
+    "rumor": ("C", None),
+    "chronicle": ("C", None),
+    "inference": ("C", None),
 }
+
+# Confidence for an observation whose source has no observe_confidence above.
+UNKNOWN_SOURCE_CONFIDENCE = 0.60
+
+# Derived view of SOURCE_DEFAULTS, kept for existing importers.
+DEFAULT_GRADE_BY_SOURCE = {src: grade for src, (grade, _c) in SOURCE_DEFAULTS.items()}
+
+
+def observe_confidence(source: str) -> float:
+    """Confidence of a direct observation tagged `source` (0.60 if unlisted)."""
+    conf = SOURCE_DEFAULTS.get(source, (None, None))[1]
+    return UNKNOWN_SOURCE_CONFIDENCE if conf is None else conf
+
+
+def confidence_glyph(confidence: float, stale: bool = False) -> str:
+    """The uncertainty glyph for a confidence level.
+
+    The single definition of the `* ~ ? .` bands, used by Quantity.glyph and
+    by the Table renderer (clients/cli/table.py):
+
+        stale, or confidence <= 0   '.'   stale (dust)
+        confidence >= 0.85          '*'   confirmed (painted miniature)
+        confidence >= 0.70          '~'   scouted (unpainted lead)
+        otherwise                   '?'   rumoured (charcoal sketch)
+    """
+    if stale or confidence <= 0.0:
+        return "."
+    if confidence >= 0.85:
+        return "*"
+    if confidence >= 0.70:
+        return "~"
+    return "?"
+
 
 _VALID_GRADES = frozenset({"A", "B", "C"})
 
@@ -56,7 +96,7 @@ class Quantity:
     """A value and its provenance. Frozen: project a new one, never mutate."""
 
     value: Any                       # int | float | bool | str
-    source: str                      # see DEFAULT_GRADE_BY_SOURCE keys
+    source: str                      # see SOURCE_DEFAULTS keys
     grade: str = "C"                 # A | B | C (set from calibration.json per scenario)
     observer: str = "player"         # player | patron | enemy | cohort:<id>
     t_known: float = 0.0             # tick of last refresh (for decay)
@@ -100,19 +140,10 @@ class Quantity:
 
     # -- presentation ----------------------------------------------------------
 
-    # The Table's existing uncertainty glyphs, keyed by confidence band. The
-    # renderer (clients/cli/table.py) uses this so numbers carry the same
-    # `? ~ * .` vocabulary already used for position.
     @property
     def glyph(self) -> str:
-        c = self.confidence
-        if c >= 0.95:
-            return "*"      # confirmed (painted miniature)
-        if c >= 0.75:
-            return "~"      # scouted (unpainted lead)
-        if c > 0.0:
-            return "?"      # rumored (charcoal sketch)
-        return "."          # stale (dust)
+        """Uncertainty glyph for this value; bands are in confidence_glyph()."""
+        return confidence_glyph(self.confidence)
 
     def render(self) -> str:
         """Player-facing string: glyph + value (+ interval when present).

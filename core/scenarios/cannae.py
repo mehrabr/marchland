@@ -28,13 +28,14 @@ Two scenario variants:
 
 def cannae():
     return {
+        'sides': {0: 'Roman', 1: 'Carthaginian'},
         'field': [320, 300],
         'break_frac': 0.45,
 
         'cohorts': [
             # idx 0: Roman mass — deep, dense, frontage-capped (the blunder as geometry)
             {
-                'side': 0, 'n': 800,
+                'side': 0, 'label': 'Roman mass', 'n': 800,
                 'x': [40, 120], 'y': [60, 240],
                 'err': 0.7, 'armor': 0.4, 'belief': 0.7, 'disc': 0.6, 'fat0': 0.1,
             },
@@ -42,20 +43,20 @@ def cannae():
             # officer: mago_center, standing_order: fighting_withdrawal
             # meaning institution keeps cues below threshold while it holds
             {
-                'side': 1, 'n': 240,
+                'side': 1, 'label': 'Iberian/Gallic center', 'n': 240,
                 'x': [150, 175], 'y': [90, 210],
                 'err': 0.85, 'armor': 0.3, 'belief': 0.75, 'disc': 0.8, 'fat0': 0.05,
             },
             # idx 2: African veterans, left flank — fresh, hold firm, wheel inward
             {
-                'side': 1, 'n': 180,
+                'side': 1, 'label': 'African veterans (left flank)', 'n': 180,
                 'x': [150, 175], 'y': [40, 88],
                 'err': 0.9, 'armor': 0.45, 'belief': 0.8, 'disc': 0.85, 'fat0': 0.0,
                 'hold': 1,
             },
             # idx 3: African veterans, right flank — fresh, hold firm, wheel inward
             {
-                'side': 1, 'n': 180,
+                'side': 1, 'label': 'African veterans (right flank)', 'n': 180,
                 'x': [150, 175], 'y': [212, 260],
                 'err': 0.9, 'armor': 0.45, 'belief': 0.8, 'disc': 0.85, 'fat0': 0.0,
                 'hold': 1,
@@ -67,7 +68,7 @@ def cannae():
             # the Roman break. Full implementation requires cavalry-return orders (M7.7).
             # For now: model cavalry as a small aggressive flank force at the edge.
             {
-                'side': 1, 'n': 60,
+                'side': 1, 'label': 'Heavy cavalry', 'n': 60,
                 'x': [150, 175], 'y': [5, 35],
                 'mounted': 1,
                 'err': 0.85, 'armor': 0.4, 'belief': 0.85, 'disc': 0.7, 'fat0': 0.05,

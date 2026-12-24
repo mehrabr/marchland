@@ -370,10 +370,8 @@ def test_season_different_seeds_may_differ():
 
 
 def test_credit_label_thresholds():
-    thresholds = {'acclaim': 0.80, 'favor': 0.60, 'neutral': 0.40, 'cold': 0.20, 'censure': 0.00}
-    labels = ['censure', 'cold shoulder', 'neutral', 'favor', 'acclaim']
-    assert _credit_label(0.85, thresholds, labels) == 'acclaim'
-    assert _credit_label(0.65, thresholds, labels) == 'favor'
-    assert _credit_label(0.45, thresholds, labels) == 'neutral'
-    assert _credit_label(0.25, thresholds, labels) == 'cold shoulder'
-    assert _credit_label(0.05, thresholds, labels) == 'censure'
+    assert _credit_label(0.85, CULTURE) == 'acclaim'
+    assert _credit_label(0.65, CULTURE) == 'favor'
+    assert _credit_label(0.45, CULTURE) == 'neutral'
+    assert _credit_label(0.25, CULTURE) == 'cold shoulder'
+    assert _credit_label(0.05, CULTURE) == 'censure'

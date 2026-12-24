@@ -38,7 +38,7 @@ def sphacteria():
 
     # Spartan garrison — compact all-round defensive knot
     co.append(dict(
-        side=0, n=42, x=(330, 470), y=(220, 380),
+        side=0, label='Spartan garrison', n=42, x=(330, 470), y=(220, 380),
         hold=1, allround=1,
         err=0.55, armor=0.8, belief=0.95, disc=0.95,
         fat0=0.25, relief_roles=1,
@@ -46,7 +46,7 @@ def sphacteria():
 
     # Athenian archers and hoplites — main frontal pressure
     co.append(dict(
-        side=1, n=90, x=(560, 700), y=(150, 450),
+        side=1, label='Athenian archers and hoplites', n=90, x=(560, 700), y=(150, 450),
         ranged=1, evade=1, allround=1,
         err=1.10, armor=0.05, belief=0.75, disc=0.60,
         fat0=0.05, ammo=12,
@@ -54,7 +54,7 @@ def sphacteria():
 
     # Messenian guides — secondary encircling force from north
     co.append(dict(
-        side=1, n=50, x=(350, 500), y=(480, 580),
+        side=1, label='Messenian guides', n=50, x=(350, 500), y=(480, 580),
         advdir=-1,  # approach from the north (y-axis flip)
         ranged=1, evade=1,
         err=1.05, armor=0.05, belief=0.80, disc=0.65,
@@ -63,7 +63,7 @@ def sphacteria():
 
     # Athenian naval landing — completes encirclement from behind
     co.append(dict(
-        side=1, n=40, x=(80, 160), y=(200, 400),
+        side=1, label='Naval landing', n=40, x=(80, 160), y=(200, 400),
         advdir=+1, delay=400,   # delayed beach landing
         ranged=1, evade=1,
         err=1.15, armor=0.05, belief=0.70, disc=0.55,
@@ -71,6 +71,7 @@ def sphacteria():
     ))
 
     return dict(
+        sides={0: 'Spartan', 1: 'Athenian'},
         field=(800, 600),
         cohorts=co,
         range={1: 100},           # javelin + short bow (B receipt)

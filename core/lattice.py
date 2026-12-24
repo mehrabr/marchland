@@ -554,4 +554,9 @@ class Battle:
         if self.trace is not None:
             for ev_name, ev_t in self.ev:
                 self.trace.record_event(ev_name, ev_t)
-        return dict(win=win, t=self.t, s=r, ev=self.ev[:10], flank=self.flank)
+        # Side identity: names come from the scenario; `win` and `s` stay index-keyed.
+        sides = {0: 'side 0', 1: 'side 1'}
+        sides.update(self.scn.get('sides') or {})
+        winner = sides[win] if win in (0, 1) else None
+        return dict(win=win, t=self.t, s=r, ev=self.ev[:10], flank=self.flank,
+                    sides=sides, winner=winner)

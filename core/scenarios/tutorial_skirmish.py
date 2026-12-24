@@ -25,7 +25,7 @@ def tutorial_skirmish(fat0: float = 0.05):
 
     # English men-at-arms — center, hold
     co.append(dict(
-        side=0, n=100, x=(60, 100), y=(50, 180),
+        side=0, label='Men-at-arms', n=100, x=(60, 100), y=(50, 180),
         hold=1, err=0.75, armor=0.80,
         belief=0.80, disc=0.75, fat0=fat0,
         # B: partial harness (armor=0.80)
@@ -33,27 +33,28 @@ def tutorial_skirmish(fat0: float = 0.05):
     ))
     # English archers — south flank
     co.append(dict(
-        side=0, n=50, x=(50, 90), y=(0, 50),
+        side=0, label='Archers (south flank)', n=50, x=(50, 90), y=(0, 50),
         hold=1, ranged=1, ammo=8,
         err=0.85, armor=0.15, belief=0.80, disc=0.60, fat0=fat0,
         # B: longbow, 8 sheaves; E: trained volley (err=0.85)
     ))
     # English archers — north flank
     co.append(dict(
-        side=0, n=50, x=(50, 90), y=(180, 230),
+        side=0, label='Archers (north flank)', n=50, x=(50, 90), y=(180, 230),
         hold=1, ranged=1, ammo=8,
         err=0.85, armor=0.15, belief=0.80, disc=0.60, fat0=fat0,
         # B: longbow, 8 sheaves; E: trained volley (err=0.85)
     ))
     # French blocking force — lighter armor, lower belief (patrol, not pitched army)
     co.append(dict(
-        side=1, n=150, x=(380, 450), y=(30, 200),
+        side=1, label='Blocking force', n=150, x=(380, 450), y=(30, 200),
         err=0.90, armor=0.50, belief=0.65, fat0=0.10,
         # B: mixed armor (armor=0.50)
         # C: lower belief (0.65) — road force, not battle-hardened line
     ))
 
     return dict(
+        sides={0: 'English', 1: 'French'},
         field=(500, 230),
         cohorts=co,
         range={0: 160},             # English archers fire within 160 x-units

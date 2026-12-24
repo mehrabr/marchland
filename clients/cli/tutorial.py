@@ -27,12 +27,17 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from core.commission import Commission, generate_commission, apply_quarter_policy
+from core.commission import (
+    Commission, generate_commission, apply_quarter_policy, standing_for,
+)
 from core.belief_db import BeliefDB, trace_to_summary
-from core.missions import MISSIONS, evaluate_mission, patron_believes_success
+from core.missions import evaluate_mission, patron_believes_success
 from core.trace import Trace, compose_traces
 from core.march import run_march
 from core.lattice import Battle
+from core.scenarios.sides import view_from
+from core.scenarios.tutorial_march import tutorial_escort_march
+from core.scenarios.tutorial_skirmish import tutorial_skirmish
 from clients.cli.covenant import print_covenant
 from clients.cli.help import show_help
 from clients.cli.inspect import (
@@ -43,59 +48,17 @@ from clients.cli.inspect import (
 # ------------------------------------------------------------------
 # Inline scenario builders (not registered in battery — teaching only)
 
-def _tutorial_march_scn() -> Dict:
-    from core.march import scenario
-    return scenario(
-        start=300, distance=50, pace=10.0,
-        carriers={'wagon': 4, 'porter': 8},
-        stock_days=7, stock_cap_days=10,
-        water_ok=0.92, season='dry', season_factor=0.9,
-        land_density=20, officers=0.90, camp_quality=0.85,
-        cohesion0=0.85, fat0=0.05,
-        home_pull=0.10, pay_arrears=0.0, desert_share=0.2,
-        disease_env=0.8, heat=0.8, weather=1.0,
-        max_days=12, roads=1, road_quality=1.0,
-        rest_every=0, forage=True, dispersal=0.20, screen_miles=4,
-    )
-
-
-def _tutorial_skirmish_scn(fat0: float = 0.05) -> Dict:
-    """Road engagement: English escort (~2000 men) vs French blocking force (~1500 men).
-
-    At the engine's standard 1 agent ≈ 10 men scale: 200 English agents vs 150 French.
-    Small relative to full pitched battles (Agincourt: 2000+ agents per side).
-    """
-    co = []
-    co.append(dict(
-        side=0, n=100, x=(60, 100), y=(50, 180),
-        hold=1, err=0.75, armor=0.80,
-        belief=0.80, disc=0.75, fat0=fat0,
-    ))
-    co.append(dict(
-        side=0, n=50, x=(50, 90), y=(0, 50),
-        hold=1, ranged=1, ammo=8,
-        err=0.85, armor=0.15, belief=0.80, disc=0.60, fat0=fat0,
-    ))
-    co.append(dict(
-        side=0, n=50, x=(50, 90), y=(180, 230),
-        hold=1, ranged=1, ammo=8,
-        err=0.85, armor=0.15, belief=0.80, disc=0.60, fat0=fat0,
-    ))
-    co.append(dict(
-        side=1, n=150, x=(380, 450), y=(30, 200),
-        err=0.90, armor=0.50, belief=0.65, fat0=0.10,
-    ))
-    return dict(
-        field=(500, 230),
-        cohorts=co,
-        range={0: 160},
-        break_frac=0.40,
-        pursuit_intensity={0: 0.30, 1: 0.55},
-    )
+# The tutorial's two scenarios live with the other scenario data.
+_tutorial_march_scn = tutorial_escort_march
+_tutorial_skirmish_scn = tutorial_skirmish
 
 
 # ------------------------------------------------------------------
 # IO abstraction
+
+# The escort is side 0 in the tutorial skirmish.
+PLAYER_SIDE = 0
+
 
 class _IO:
     def print(self, *args, **kw):
@@ -139,6 +102,11 @@ class TutorialState:
     patron_favor: float = 0.55
     day: int = 0
     done: bool = False
+
+
+def _phase_days(result: Dict) -> int:
+    """Days an operation took: march results say 'days', siege results 'day'."""
+    return result['day'] if 'day' in result else result['days']
 
 
 # ------------------------------------------------------------------
@@ -205,7 +173,8 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     result = run_march(scn, state.seed, trace=tr)
     state.march_result = result
     state.trace_phases.append(tr)
-    state.day += result['days']
+    days = _phase_days(result)
+    state.day += days
 
     # Narration — what a captain would report, no figures on the wall.
     if result['arrived']:
@@ -221,7 +190,7 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     # The figures live behind the door (explain / ledger), not in the narration.
     explain = [
         f"arrived={result['arrived']}: miles covered reached the goal before the deadline of {scn.get('max_days', 12)} days",
-        f"march took {result['days']} days; {result['effective']:,} effectives came through",
+        f"march took {days} days; {result['effective']:,} effectives came through",
         f"fatigue on arrival {result['fatigue']:.0%}; fatigue amplifies the opening hazard of any battle (fat_amp=2.0)",
         f"supply remaining {result['stock_days']:.1f} days; rest days pause consumption, a hard pace raises fat0",
     ]
@@ -238,7 +207,7 @@ def _do_march(state: TutorialState, io: _IO, pace: str) -> None:
     # Dispatch sent automatically in tutorial — patron always hears
     full_claims = {
         'arrived': result['arrived'],
-        'day': result['days'],
+        'day': days,
         'fatigue': round(result['fatigue'], 2),
     }
     state.belief_db.receive_dispatch('march', full_claims, confidence=0.90)
@@ -263,38 +232,40 @@ def _do_engagement(state: TutorialState, io: _IO) -> None:
     state.battle_result = result
     state.trace_phases.append(tr)
 
-    s0, s1 = result['s'][0], result['s'][1]
+    v = view_from(result, PLAYER_SIDE)
+    s0, s1 = v['own'], v['enemy']
+    own_name, foe_name = v['own_name'], v['enemy_name']
 
-    if result['win'] == 0:
+    if v['won']:
         io.print("  Your bowmen gall the column before it can close; the patrol,")
         io.print("  stung by the arrow-storm, breaks and runs. Your men see them off")
         io.print("  the road. The dead they leave behind are far more theirs than yours.")
-    elif result['win'] == 1:
+    elif v['lost']:
         io.print("  The patrol comes to grips and your line gives way. They bloody you")
         io.print("  on the road — a costly escort.")
     else:
         io.print("  The fight is broken off undecided; both draw away to lick wounds.")
 
     # Mechanics behind the door — agent counts, phase labels, cue thresholds.
-    if result['win'] == 0:
+    if v['won']:
         fr_pre, fr_post = s1.get('pre', 0), s1.get('post', 0)
-        where = ("most French dead fell in the pursuit after the break"
+        where = (f"most {foe_name} dead fell in the pursuit after the break"
                  if fr_post > fr_pre else
-                 "most French dead fell to the arrow-storm before the break")
+                 f"most {foe_name} dead fell to the arrow-storm before the break")
         explain = [
-            "the skirmish ran the BP-Lattice resolver: English (~2000 men, 200 agents) vs French (~1500, 150 agents)",
+            f"the skirmish ran the BP-Lattice resolver: {own_name} (~2000 men, 200 agents) vs {foe_name} (~1500, 150 agents)",
             "archers loosed volleys at the ADVANCE phase; melee opened at CONTACT",
             "the patrol broke when its rout appraisal cues exceeded their threshold",
             f"casualties split pre/post-break — here, {where}",
-            f"English dead {s0.get('dead', 0)} (pre-break {s0.get('pre', 0)}, pursuit {s0.get('post', 0)}); "
-            f"French dead {s1.get('dead', 0)} (pre-break {fr_pre}, pursuit {fr_post})",
+            f"{own_name} dead {s0.get('dead', 0)} (pre-break {s0.get('pre', 0)}, pursuit {s0.get('post', 0)}); "
+            f"{foe_name} dead {s1.get('dead', 0)} (pre-break {fr_pre}, pursuit {fr_post})",
         ]
     else:
         explain = [
-            "the skirmish ran the BP-Lattice resolver: English (~2000 men, 200 agents) vs French (~1500, 150 agents)",
-            "march fatigue raised the English opening hazard (fat_amp=2.0)",
+            f"the skirmish ran the BP-Lattice resolver: {own_name} (~2000 men, 200 agents) vs {foe_name} (~1500, 150 agents)",
+            f"march fatigue raised the {own_name} opening hazard (fat_amp=2.0)",
             "resting a day before the engagement lowers fat0 and the opening hazard",
-            f"English dead {s0.get('dead', 0)}; French dead {s1.get('dead', 0)}",
+            f"{own_name} dead {s0.get('dead', 0)}; {foe_name} dead {s1.get('dead', 0)}",
         ]
     state.inspector.set_explain("the road-fight", explain)
     if state.inspector.ledger:
@@ -303,7 +274,7 @@ def _do_engagement(state: TutorialState, io: _IO) -> None:
     else:
         io.print("  (type 'explain' to see why it went as it did)")
 
-    won = (result['win'] == 0)
+    won = v['won']
     state.belief_db.receive_dispatch('battle', {
         'won': won,
         'casualties': s0.get('dead', 0),
@@ -367,17 +338,18 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
             "or no dispatch reached him for the march phase")
 
     if state.battle_result:
-        s0 = state.battle_result.get('s', [{}, {}])[0]
-        if state.battle_result.get('win') == 0:
+        v = view_from(state.battle_result, PLAYER_SIDE)
+        if v['won']:
             io.print()
             io.print("  'The patrol was seen off cleanly. Good work on the road.'")
-            prisoners = max(1, s0.get('dead', 0) // 10)
+            # The battle result counts the men captured on each side.
+            prisoners = v['enemy'].get('cap', 0)
             if prisoners > 0:
                 ransom = state.commission.culture['career']['ransom_share']
                 io.print(f"  Prisoners are taken; the Crown will claim its share of their ransom.")
                 court_explain.append(
                     f"{prisoners} men taken prisoner; Crown ransom share {ransom:.0%}")
-        elif state.battle_result.get('win') == 1:
+        elif v['lost']:
             io.print()
             io.print("  'We hear the patrol bloodied you on the road. Costly escort.'")
 
@@ -402,23 +374,8 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
     state.patron_favor = favor
     state.inspector.set_favor(base, mission_delta, quarter_delta, favor, mission_believed)
 
-    thresholds = state.commission.culture['career']['credit_thresholds']
-    labels = state.commission.culture['doctrine_vocab']['favor_labels']
-
-    def _label(f: float) -> str:
-        ordered = [
-            (thresholds.get('acclaim', 0.80), labels[4] if len(labels) > 4 else 'acclaim'),
-            (thresholds.get('favor',   0.60), labels[3] if len(labels) > 3 else 'favor'),
-            (thresholds.get('neutral', 0.40), labels[2] if len(labels) > 2 else 'neutral'),
-            (thresholds.get('cold',    0.20), labels[1] if len(labels) > 1 else 'cold'),
-            (thresholds.get('censure', 0.00), labels[0] if labels else 'censure'),
-        ]
-        for threshold, lbl in ordered:
-            if f >= threshold:
-                return lbl
-        return ordered[-1][1]
-
-    credit = _label(favor)
+    standing = standing_for(favor, state.commission.culture)
+    credit = standing['label']
     court_explain.append(
         f"favor {base:.2f} start {mission_delta:+.2f} mission "
         f"{quarter_delta:+.2f} quarter = {favor:.2f} [{credit}]")
@@ -433,9 +390,9 @@ def _print_winter_court(state: TutorialState, io: _IO) -> None:
     else:
         io.print("  You stand about where you began in his regard.")
 
-    if favor >= thresholds.get('favor', 0.60):
+    if standing['key'] in ('acclaim', 'favor'):
         io.print("  Lord Camoys offers you a commission for the next season.")
-    elif favor >= thresholds.get('neutral', 0.40):
+    elif standing['key'] == 'neutral':
         io.print("  Your service is noted. A commission may come — in time.")
         if mission_believed and qp == 'free_rein':
             io.print("  To stand higher, hold a tighter quarter — free rein wins the")
@@ -592,7 +549,7 @@ def _operations_phase(state: TutorialState, io: _IO) -> None:
             io.print(f"  Season day : {state.day} / {deadline}")
             io.print(f"  March      : {'arrived' if (state.march_result and state.march_result['arrived']) else 'not yet' if state.march_result is None else 'failed'}")
             if state.battle_result:
-                io.print(f"  Engagement : {'won' if state.battle_result.get('win') == 0 else 'lost'}")
+                io.print(f"  Engagement : {'won' if view_from(state.battle_result, PLAYER_SIDE)['won'] else 'lost'}")
             elif patrol_decided:
                 io.print("  Patrol     : evaded")
             io.print(f"  Favor      : {state.patron_favor:.0%} (patron's current estimate)")
