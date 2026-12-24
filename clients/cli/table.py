@@ -20,21 +20,15 @@ so it can emit plain text even when Rich is unavailable.
 """
 from typing import Any, Dict, List, Optional, Tuple  # noqa: F401
 
+from core.quantity import confidence_glyph
 from core.stations import Station, STATIONS, StationState
 
 
 # ------------------------------------------------------------------
 # Glyph logic
 
-def _confidence_glyph(confidence: float, stale: bool = False) -> str:
-    """Return the uncertainty glyph for a given confidence level."""
-    if stale:
-        return '.'
-    if confidence >= 0.85:
-        return '*'
-    if confidence >= 0.70:
-        return '~'
-    return '?'
+# The bands live in core.quantity.confidence_glyph; this name is the Table's alias.
+_confidence_glyph = confidence_glyph
 
 
 def _glyph_label(glyph: str) -> str:
